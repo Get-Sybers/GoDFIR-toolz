@@ -320,7 +320,10 @@ def process_log2timeline(cfg: Config, item: str, item_dir: str) -> tuple[int, di
         if entry.lower().endswith(".plaso"):
             os.remove(os.path.join(item_dir, entry))
     log_path = os.path.join(item_dir, "log2timeline.log")
-    argv = ["log2timeline", "--status_view", "none", "--temporary_directory", cfg.work_dir]
+    # --logfile: plaso's own log defaults to ./log2timeline-<ts>.log.gz, and
+    # the container's cwd is the read-only rootfs; beside the item it is kept
+    argv = ["log2timeline", "--status_view", "none", "--temporary_directory", cfg.work_dir,
+            "--logfile", os.path.join(item_dir, "log2timeline-plaso.log")]
     stage = None
     if os.path.isfile(item) and is_archive(item):
         # a UAC collection (discovery confirmed it): timeline its staged host root
@@ -365,8 +368,9 @@ def process_psort(cfg: Config, item: str, item_dir: str) -> tuple[int, dict]:
         argv = ["python3", "/opt/dxdfir/psort_wrapper.py", module]
     else:
         argv = ["psort"]
+    # --logfile: as log2timeline's, never ./psort-<ts>.log.gz on the read-only rootfs
     argv += ["--status_view", "none", "--temporary_directory", cfg.work_dir, "-o", fmt,
-             "--output_fallback_hostname"]
+             "--output_fallback_hostname", "--logfile", os.path.join(item_dir, "psort-plaso.log")]
     argv += cfg.get("ARGS", "").split()
     argv += ["-w", out, item]
     if os.path.exists(out):

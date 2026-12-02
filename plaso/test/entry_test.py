@@ -219,6 +219,8 @@ class EntryTest(unittest.TestCase):
         self.assertEqual(argv[argv.index("--parsers") + 1], "linux,macos,bodyfile,!filestat")
         self.assertIn(os.path.join(work, "uac-stage", item), argv)
         self.assertNotIn("--partitions", argv)
+        # plaso's own log beside the item, never in the (read-only) cwd
+        self.assertEqual(argv[argv.index("--logfile") + 1], os.path.join(self.out, item, "log2timeline-plaso.log"))
         self.assertNotIn("--vss-stores", argv)
         # the stage is gone (its root too), and every gomount child spooled on the work dir
         self.assertFalse(os.path.exists(os.path.join(work, "uac-stage")))

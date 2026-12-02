@@ -27,6 +27,14 @@
     folder (`disk.E01_disk/`). The storage file is now `<item>/<item>.plaso`,
     and a rerun removes an earlier run's storage file whatever it was named.
     An `<item>_<stem>/` folder an older run left behind is not touched.
+  - **`plaso`'s `log2timeline` and `psort` keep their own log beside the
+    item.** Plaso defaults `--logfile` to `./<tool>-<ts>.log.gz`, and the
+    container's working directory is the read-only rootfs, which is the
+    failure `image_export` already had fixed. Both now pass
+    `--logfile <item>/<tool>-plaso.log`; log2timeline's workers log beside
+    it as `Worker_<n>_log2timeline-plaso.log`. A UAC collection's file-backed
+    events carry `display_name` `OS:<WORK_DIR>/uac-stage/<item>/<host path>`,
+    now stated in the contract for consumers that map it to a host path.
   - **`plaso` builds again: `PLASO_VERSION` `20260928` → `20261027`.** The
     pinned `20260928` is not a tag of log2timeline/plaso (`git ls-remote
     --tags`), so the image could not be rebuilt; `20261027` is the newest

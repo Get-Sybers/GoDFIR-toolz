@@ -95,8 +95,8 @@ run unless `FORCE` is set.
 
 | Sub-tool | Per item | `records` |
 |---|---|---|
-| `log2timeline` | `<OUT_DIR>/<item>/<item>.plaso` (named after the item's folder, so `psort` renders beside it), `log2timeline.log` (gomount's staging output too, for a collection), `log2timeline.jsonl` (a collection's adds `source: uac` and the `parsers`) | storage files produced |
-| `psort` | `<OUT_DIR>/<item>/timeline.jsonl`, `psort.log`, `psort.jsonl` — `<item>` is the storage file's name without `.plaso`, or its folder's name when the file sits in a same-named folder (log2timeline's `<item>/<item>.plaso`), so `OUT_DIR` = the log2timeline output root renders every timeline **beside** its storage file in the one `<item>/` folder | rendered events |
+| `log2timeline` | `<OUT_DIR>/<item>/<item>.plaso` (named after the item's folder, so `psort` renders beside it), `log2timeline.log` (gomount's staging output too, for a collection), `log2timeline-plaso.log` (plaso's own `--logfile`, with its `Worker_<n>_` siblings), `log2timeline.jsonl` (a collection's adds `source: uac` and the `parsers`). A collection's file-backed events carry `display_name` `OS:<WORK_DIR>/uac-stage/<item>/<host path>`; a bodyfile row's `filename` is the host path it describes | storage files produced |
+| `psort` | `<OUT_DIR>/<item>/timeline.jsonl`, `psort.log`, `psort-plaso.log` (plaso's own `--logfile`), `psort.jsonl` — `<item>` is the storage file's name without `.plaso`, or its folder's name when the file sits in a same-named folder (log2timeline's `<item>/<item>.plaso`), so `OUT_DIR` = the log2timeline output root renders every timeline **beside** its storage file in the one `<item>/` folder | rendered events |
 | `image_export` | `<OUT_DIR>/<item>/export/…`, `image_export.log` (stdout/stderr), `image_export-plaso.log` (plaso's own `--logfile`), `image_export.jsonl` | files exported |
 
 stdout is exactly one JSON object: `tool`, `subtool`, `version`, `status`,
