@@ -17,6 +17,14 @@
 
     plaso-entry.py --version | --print-contract
 
+log2timeline's items are every disk image under its INPUT_DIR, every
+immediate subdirectory (a staged evidence tree), and every UAC collection —
+the tar.gz/tar/zip the Unix-like Artifacts Collector writes — that the baked
+gomount confirms by content. A collection is staged into the work dir as the
+host's root tree (gomount materialise: the [root]/ files and the collector's
+bodyfile), log2timeline runs over that with PLASO_LOG2TIMELINE_UAC_PARSERS,
+and the stage goes.
+
 Records go to files; stderr carries plaso's own output and this script's
 progress; stdout carries the summary line only.
 """
@@ -24,6 +32,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +45,27 @@ SUBTOOLS = ("log2timeline", "psort", "image_export")
 PASSTHROUGH = {"log2timeline", "psort", "image_export", "pinfo", "psteal",
                "log2timeline.py", "psort.py", "image_export.py", "pinfo.py", "psteal.py", "python3"}
 IMAGE_EXTS = {".e01", ".ex01", ".raw", ".dd", ".img", ".vmdk", ".vhd", ".vhdx", ".qcow2", ".aff4", ".001", ".bin"}
+# the containers a UAC collection comes in (UAC's --output-format tar|zip: a
+# gzip'd or plain tar, or a zip). A name makes a CANDIDATE; gomount identify
+# decides by content, since a zip of anything else wears the same extension.
+# UAC's acquisition-log sidecar (uac-<host>-<os>-<ts>.log) never matches.
+ARCHIVE_RE = re.compile(r"\.(tar\.gz|tgz|tar|zip)$", re.IGNORECASE)
+GOMOUNT = "gomount"
+# gomount's volume stack for a UAC collection: the host's files under [root]/
+# are volume 1 (fstype `uac`), the collector's own output (uac.log, bodyfile/,
+# live_response/, …) volume 2
+UAC_FSTYPE = "uac"
+UAC_ROOT_VOLUME, UAC_META_VOLUME = 1, 2
+# what each volume contributes to the stage: every host file; UAC's bodyfile
+# (the live host's full MAC-time listing), under the stage's [uac]/
+UAC_ROOT_SELECTS, UAC_META_SELECTS = ("*",), ("bodyfile/*",)
+UAC_META_DIR = "[uac]"
+# the parser expression for a staged collection. Explicit, so plaso's
+# OS-detected preset is off: linux + macos cover every Unix UAC collects;
+# bodyfile reads UAC's bodyfile.txt, the host's own file-system times; and
+# !filestat drops the stat of the staged COPIES, whose change and birth times
+# are the staging run's, not the host's.
+DEFAULT_UAC_PARSERS = "linux,macos,bodyfile,!filestat"
 LEVELS = {"error": 0, "warn": 1, "info": 2, "debug": 3}
 BOOL_TRUE, BOOL_FALSE = {"1", "true", "yes", "on"}, {"", "0", "false", "no", "off"}
 
@@ -139,6 +169,111 @@ def is_image(path: str) -> bool:
     return os.path.splitext(path)[1].lower() in IMAGE_EXTS
 
 
+def is_archive(path: str) -> bool:
+    return ARCHIVE_RE.search(path) is not None
+
+
+def gomount_env(cfg: Config) -> dict:
+    """A gomount child's TMPDIR is the work dir: gomount decompresses a gzip'd
+    collection once into a spool under it while it reads the archive."""
+    return {"TMPDIR": cfg.work_dir}
+
+
+def identify_collection(cfg: Config, archive: str) -> bool:
+    """gomount identify resolves a UAC collection as two volumes, the host's
+    files a volume of fstype `uac`. A candidate it cannot read, or that is
+    not a collection, is reported and left out."""
+    cfg.log(3, f"exec {GOMOUNT} identify {archive}")
+    proc = subprocess.run([GOMOUNT, "identify", archive], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          check=False, env={**os.environ, **gomount_env(cfg)})
+    if proc.returncode != 0:
+        why = (proc.stderr.decode(errors="replace").strip().splitlines() or [f"exit {proc.returncode}"])[0]
+        cfg.log(1, f"{archive}: not readable as a UAC collection ({why}) — skipped")
+        return False
+    try:
+        volumes = json.loads(proc.stdout).get("volumes") or []
+    except (ValueError, AttributeError) as e:
+        cfg.log(1, f"{archive}: unreadable gomount identify output ({e}) — skipped")
+        return False
+    if any(v.get("fstype") == UAC_FSTYPE for v in volumes if isinstance(v, dict)):
+        return True
+    cfg.log(2, f"{archive}: not a UAC collection — skipped")
+    return False
+
+
+def collection_item(cfg: Config, archive: str) -> bool:
+    """An archive candidate is a collection item when gomount confirms it.
+    One whose index marker exists was confirmed when it was processed, so it is
+    taken without a second identify (which would decompress a gzip'd
+    collection again only for the batch loop to skip it); FORCE identifies
+    every candidate afresh."""
+    marker = os.path.join(cfg.out_dir, item_name(cfg.input_dir, archive), f"{cfg.subtool}.jsonl")
+    if not cfg.force and os.path.isfile(marker):
+        return True
+    return identify_collection(cfg, archive)
+
+
+def materialise(cfg: Config, archive: str, volume: int, out: str, selects, log_path: str) -> dict:
+    """gomount materialise of one volume of a collection into out; its stderr
+    goes to the item's log, its one summary line is returned. Exit 0 (pulled),
+    1 (nothing matched) and 3 (partial) are the batch table; anything else is
+    an error."""
+    argv = [GOMOUNT, "materialise", "--volume", str(volume), "--out", out]
+    for glob in selects:
+        argv += ["--select", glob]
+    argv.append(archive)
+    cfg.log(3, "exec " + " ".join(argv))
+    with open(log_path, "ab") as log:
+        proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=log, check=False,
+                              env={**os.environ, **gomount_env(cfg)})
+    lines = proc.stdout.decode(errors="replace").strip().splitlines()
+    try:
+        summary = json.loads(lines[-1]) if lines else {}
+    except ValueError:
+        summary = {}
+    if proc.returncode not in (0, 1, 3):
+        raise RuntimeError(f"gomount materialise --volume {volume} exited {proc.returncode} (see {os.path.basename(log_path)})")
+    summary["exit"] = proc.returncode
+    return summary
+
+
+def remove_stage(stage: str) -> None:
+    """Remove a collection's stage, and the stage root when nothing else is
+    staged there."""
+    shutil.rmtree(stage, ignore_errors=True)
+    try:
+        os.rmdir(os.path.dirname(stage))
+    except OSError:
+        pass
+
+
+def stage_collection(cfg: Config, archive: str, name: str, log_path: str) -> str:
+    """Stage a UAC collection as the host's root tree under the work dir and
+    return it: volume 1 (every file under [root]/, at its own path, with its
+    modification time) into the stage, volume 2's bodyfile into the stage's
+    [uac]/. The stage root IS the host root, so plaso's preprocessing finds
+    /etc/os-release, the hostname and the timezone where it looks."""
+    stage = os.path.join(cfg.work_dir, "uac-stage", name)
+    shutil.rmtree(stage, ignore_errors=True)  # a killed run's leftovers
+    os.makedirs(stage)
+    try:
+        root = materialise(cfg, archive, UAC_ROOT_VOLUME, stage, UAC_ROOT_SELECTS, log_path)
+        if root["exit"] == 3 and not root.get("processed"):
+            failures = root.get("failures") or [{}]
+            raise RuntimeError(f"gomount could not read the collection: {failures[0].get('error', 'see the log')}")
+        meta = materialise(cfg, archive, UAC_META_VOLUME, os.path.join(stage, UAC_META_DIR),
+                           UAC_META_SELECTS, log_path)
+        if meta["exit"] == 3:
+            cfg.log(1, f"{archive}: the collector's bodyfile staged in part (see {os.path.basename(log_path)})")
+        if not (root.get("records") or meta.get("records")):
+            raise RuntimeError("the collection holds no file to timeline (nothing under [root]/, no bodyfile)")
+    except BaseException:
+        remove_stage(stage)
+        raise
+    cfg.log(2, f"{archive}: staged {root.get('records', 0)} host file(s) + {meta.get('records', 0)} bodyfile(s)")
+    return stage
+
+
 def walk_files(root: str):
     for dirpath, _dirs, files in os.walk(root):
         for f in sorted(files):
@@ -162,9 +297,11 @@ def run(cfg: Config, argv: list[str], log_path: str, env: dict | None = None) ->
 # ---- sub-tools ---------------------------------------------------------------
 
 def discover_log2timeline(cfg: Config) -> list[str]:
-    """Every disk image under the tree, plus every immediate subdirectory of the
-    input root (a staged evidence tree)."""
-    items = [p for p in walk_files(cfg.input_dir) if is_image(p)]
+    """Every disk image under the tree and every UAC collection gomount
+    confirms there, plus every immediate subdirectory of the input root (a
+    staged evidence tree)."""
+    items = [p for p in walk_files(cfg.input_dir)
+             if is_image(p) or (is_archive(p) and collection_item(cfg, p))]
     for entry in sorted(os.listdir(cfg.input_dir)):
         p = os.path.join(cfg.input_dir, entry)
         if os.path.isdir(p):
@@ -173,28 +310,47 @@ def discover_log2timeline(cfg: Config) -> list[str]:
 
 
 def process_log2timeline(cfg: Config, item: str, item_dir: str) -> tuple[int, dict]:
-    base = os.path.splitext(os.path.basename(item))[0]
-    storage = os.path.join(item_dir, f"{base}.plaso")
-    if os.path.exists(storage):
-        os.remove(storage)
+    # the storage file is named after the item's folder, <item>/<item>.plaso,
+    # so psort over this output root renders the timeline into that same
+    # folder (psort_item_name); an earlier run's storage file goes first,
+    # whatever it was called
+    name = os.path.basename(item_dir)
+    storage = os.path.join(item_dir, f"{name}.plaso")
+    for entry in os.listdir(item_dir):
+        if entry.lower().endswith(".plaso"):
+            os.remove(os.path.join(item_dir, entry))
+    log_path = os.path.join(item_dir, "log2timeline.log")
     argv = ["log2timeline", "--status_view", "none", "--temporary_directory", cfg.work_dir]
-    if os.path.isfile(item):
-        argv += ["--partitions", "all"]
-        if cfg.bool("VSS", "1"):
-            argv += ["--vss-stores", "all"]
+    stage = None
+    if os.path.isfile(item) and is_archive(item):
+        # a UAC collection (discovery confirmed it): timeline its staged host root
+        stage = stage_collection(cfg, item, name, log_path)
+        source, parsers = stage, cfg.get("UAC_PARSERS", DEFAULT_UAC_PARSERS)
+    else:
+        source, parsers = item, cfg.get("PARSERS", "")
+        if os.path.isfile(item):
+            argv += ["--partitions", "all"]
+            if cfg.bool("VSS", "1"):
+                argv += ["--vss-stores", "all"]
     if cfg.bool("WINREG_BINARY", "1"):
         argv.append("--extract_winreg_binary")
-    parsers = cfg.get("PARSERS", "")
     if parsers:
         argv += ["--parsers", parsers]
     argv += cfg.get("ARGS", "").split()
-    argv += ["--storage-file", storage, item]
-    rc = run(cfg, argv, os.path.join(item_dir, "log2timeline.log"))
+    argv += ["--storage-file", storage, source]
+    try:
+        rc = run(cfg, argv, log_path)
+    finally:
+        if stage:
+            remove_stage(stage)
     if rc != 0:
         raise RuntimeError(f"log2timeline exited {rc} (see log2timeline.log)")
     if not (os.path.isfile(storage) and os.path.getsize(storage) > 0):
         raise RuntimeError("log2timeline produced no storage file")
-    return 1, {"storage_file": os.path.basename(storage), "log": "log2timeline.log"}
+    index = {"storage_file": os.path.basename(storage), "log": "log2timeline.log"}
+    if stage:
+        index.update({"source": "uac", "parsers": parsers})
+    return 1, index
 
 
 def discover_psort(cfg: Config) -> list[str]:

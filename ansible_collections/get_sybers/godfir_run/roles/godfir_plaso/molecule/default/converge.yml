@@ -4,7 +4,9 @@
   gather_facts: false
   vars:
     m_in: /tmp/godfir_plaso_molecule/in
+    m_uac: /tmp/godfir_plaso_molecule/UAC
     m_out: /tmp/godfir_plaso_molecule/out
+    m_work: /tmp/godfir_plaso_molecule/work
   tasks:
     - name: "converge | the primary source tree exists"
       ansible.builtin.file:
@@ -27,4 +29,63 @@
           - godfir_run_runs_built | map(attribute='argv') | map('last') | sort | list == ['log2timeline', 'psort']
           - godfir_run_runs_built[0].argv | select('search', m_in ~ ':/input:ro') | list | length == 1
         fail_msg: "built plaso argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
+        quiet: true
+
+    - name: "converge | the UAC tree exists"
+      ansible.builtin.file:
+        path: "{{ m_uac }}"
+        state: directory
+        mode: "0755"
+
+    - name: "converge | build the plaso run specs (primary + UAC, the VM tree absent)"
+      ansible.builtin.include_role:
+        name: godfir_plaso
+      vars:
+        godfir_plaso_input_dir: "{{ m_in }}"
+        godfir_plaso_vm_dir: /tmp/godfir_plaso_molecule/absent
+        godfir_plaso_uac_dir: "{{ m_uac }}"
+        godfir_plaso_out_dir: "{{ m_out }}"
+        godfir_plaso_work_dir: "{{ m_work }}"
+        godfir_plaso_uac_parsers: "linux,bodyfile,!filestat"
+
+    - name: "converge | a log2timeline run per present tree, each on its own disk-backed /work"
+      vars:
+        m_uac_run: "{{ godfir_run_runs_built | selectattr('name', 'equalto', 'log2timeline:UAC') | first }}"
+      ansible.builtin.assert:
+        that:
+          - godfir_run_runs_built | map(attribute='name') | list == ['log2timeline:in', 'log2timeline:UAC', 'psort']
+          - m_uac_run.argv | select('search', m_uac ~ ':/input:ro') | list | length == 1
+          - m_uac_run.argv | select('search', m_work ~ '/log2timeline-uac:/work:rw') | list | length == 1
+          - "'PLASO_LOG2TIMELINE_UAC_PARSERS=linux,bodyfile,!filestat' in m_uac_run.argv"
+          - godfir_run_runs_built[2].argv | select('search', m_work ~ '/psort:/work:rw') | list | length == 1
+        fail_msg: "built plaso argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
+        quiet: true
+
+    - name: "converge | negative: the UAC tree without a disk-backed work dir"
+      block:
+        - name: "converge | build the plaso run specs with no work dir"
+          ansible.builtin.include_role:
+            name: godfir_plaso
+          vars:
+            godfir_plaso_input_dir: "{{ m_in }}"
+            godfir_plaso_uac_dir: "{{ m_uac }}"
+            godfir_plaso_out_dir: "{{ m_out }}"
+            godfir_plaso_work_dir: ""
+
+        - name: "converge | the missing work dir must not be accepted"
+          ansible.builtin.set_fact:
+            godfir_plaso_molecule_no_work_accepted: true
+      rescue:
+        - name: "converge | the work-dir assert refused it"
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('a disk-backed work dir is set')
+            fail_msg: "failed elsewhere: {{ ansible_failed_task.name }}"
+            quiet: true
+
+    - name: "converge | the UAC tree without a work dir was refused"
+      ansible.builtin.assert:
+        that:
+          - not (godfir_plaso_molecule_no_work_accepted | default(false))
+        fail_msg: "a UAC tree without godfir_plaso_work_dir was accepted"
         quiet: true

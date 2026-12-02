@@ -27,12 +27,16 @@
 //	          its event logs (the winevt set) into WORK_DIR, hayabusa runs over
 //	          that, the scratch goes; `hayabusa dfir-timeline --directory <item>
 //	          --output … --output-type jsonl`; records = detections
-//	scan      one item per disk image; `gomount stream <image> | goyara --rules
-//	          <rules>`; records = rule hits across the image's files
+//	scan      one item per disk image, and per UAC collection (the tar.gz/tar/zip
+//	          the Unix-like Artifacts Collector writes) that `gomount identify`
+//	          confirms by content; `gomount stream <item> | goyara --rules
+//	          <rules>`; records = rule hits across the image's (the collection
+//	          host's) files
 package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -419,8 +423,87 @@ func processHayabusa(cfg *batchConfig, item, itemDir string, w io.Writer) (int, 
 	return n, json.NewEncoder(w).Encode(hayabusaIndex{Timeline: "timeline.jsonl", Records: n})
 }
 
+// ---- UAC collections ---------------------------------------------------------------------
+
+// archiveExt matches the containers a UAC collection comes in — what UAC
+// writes with `--output-format tar|zip`: a gzip'd or plain tar, or a zip. A
+// name makes a CANDIDATE; gomount identify decides by content, since a zip of
+// anything else wears the same extension. UAC's acquisition-log sidecar
+// (uac-<host>-<os>-<ts>.log) never matches.
+var archiveExt = regexp.MustCompile(`(?i)\.(tar\.gz|tgz|tar|zip)$`)
+
+// collectionFSType is what gomount identify calls a UAC collection's root
+// volume: the host's files under [root]/.
+const collectionFSType = "uac"
+
+// gomountEnv is the environment of a gomount child: TMPDIR is the work dir,
+// because gomount decompresses a gzip'd collection once into a spool under
+// it while it reads the archive, and the container's /tmp is a small tmpfs.
+func gomountEnv(cfg *batchConfig) []string {
+	return append(os.Environ(), "TMPDIR="+cfg.WorkDir)
+}
+
+// identifyCollection asks gomount whether archive is a UAC collection: its
+// identify resolves one as two volumes, the host's files a volume of fstype
+// `uac`. gomount's first stderr line rides the error, so a skipped
+// candidate says why.
+func identifyCollection(cfg *batchConfig, archive string) (bool, error) {
+	cmd := exec.Command(gomountBinary, "identify", archive)
+	cmd.Env = gomountEnv(cfg)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		if line, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n"); line != "" {
+			return false, fmt.Errorf("%w: %s", err, line)
+		}
+		return false, err
+	}
+	var doc struct {
+		Volumes []struct {
+			FSType string `json:"fstype"`
+		} `json:"volumes"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		return false, fmt.Errorf("identify output: %w", err)
+	}
+	for _, v := range doc.Volumes {
+		if v.FSType == collectionFSType {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// isCollectionItem reports whether an archive candidate is a UAC collection
+// item. One whose record file exists was confirmed when it was processed, so
+// it is taken without a second identify (which would decompress a gzip'd
+// collection again only for the batch loop to skip it); under FORCE every
+// candidate is identified afresh. A candidate that is not a collection, or
+// that identify cannot read, is reported and left out.
+func isCollectionItem(cfg *batchConfig, archive string) bool {
+	record := filepath.Join(cfg.OutDir, batchItemName(cfg.InputDir, archive), cfg.Tool+"."+formatExt(cfg.Format))
+	if !cfg.Force {
+		if st, err := os.Stat(record); err == nil && st.Mode().IsRegular() {
+			return true
+		}
+	}
+	ok, err := identifyCollection(cfg, archive)
+	switch {
+	case err != nil:
+		cfg.logf(logWarn, "%s: not readable as a UAC collection (%v) — skipped", archive, err)
+	case !ok:
+		cfg.logf(logInfo, "%s: not a UAC collection — skipped", archive)
+	}
+	return ok && err == nil
+}
+
 // ---- scan (gomount stream | goyara) -----------------------------------------------------
 
+// discoverScan: every disk image under the input root, and every UAC
+// collection — an archive candidate gomount identify confirms. A collection
+// is streamed like an image: gomount reads its [root]/ tree as the root
+// volume.
 func discoverScan(cfg *batchConfig) ([]string, error) {
 	files, err := walkFiles(cfg, cfg.InputDir)
 	if err != nil {
@@ -428,17 +511,20 @@ func discoverScan(cfg *batchConfig) ([]string, error) {
 	}
 	var items []string
 	for _, p := range files {
-		if isImageItem(p) {
+		switch {
+		case isImageItem(p):
+			items = append(items, p)
+		case archiveExt.MatchString(p) && isCollectionItem(cfg, p):
 			items = append(items, p)
 		}
 	}
 	return items, nil
 }
 
-// processScan streams every file of one NTFS image out of gomount and through
-// goyara in-process, writing goyara's hit records to w. goyara's exit 2
-// (the scan completed but some files could not be read) is a warning, not a
-// failure.
+// processScan streams every file of one image's volume — or a UAC
+// collection's [root]/ tree — out of gomount and through goyara in-process,
+// writing goyara's hit records to w. goyara's exit 2 (the scan completed but
+// some files could not be read) is a warning, not a failure.
 func processScan(cfg *batchConfig, item, _ string, w io.Writer) (int, error) {
 	mountArgs := []string{"stream"}
 	if f := cfg.env("FILTER", ""); f != "" {
@@ -457,6 +543,7 @@ func processScan(cfg *batchConfig, item, _ string, w io.Writer) (int, error) {
 
 	cfg.logf(logDebug, "exec %s %s | %s %s", gomountBinary, strings.Join(mountArgs, " "), goyaraBinary, strings.Join(scanArgs, " "))
 	mount := exec.Command(gomountBinary, mountArgs...)
+	mount.Env = gomountEnv(cfg) // a gzip'd collection spools on the work dir
 	scan := exec.Command(goyaraBinary, scanArgs...)
 	mount.Stderr = os.Stderr
 	scan.Stderr = os.Stderr

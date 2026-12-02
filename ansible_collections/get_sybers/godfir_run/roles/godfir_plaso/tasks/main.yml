@@ -1,8 +1,9 @@
 ---
-# godfir_plaso: disk images / VM exports / loose trees -> Plaso JSON Lines
-# (log2timeline then psort), delegated to godfir_run. Per-image failures are
-# tolerated — the gate is "some timeline was produced, or there were no sources".
-# Evidence discovery (which source trees) is the caller's.
+# godfir_plaso: disk images / VM exports / loose trees / UAC collections ->
+# Plaso JSON Lines (log2timeline then psort), delegated to godfir_run.
+# Per-image failures are tolerated — the gate is "some timeline was produced,
+# or there were no sources". Evidence discovery (which source trees) is the
+# caller's; this lane declares a run for each tree that is present.
 - name: "godfir-plaso | assert inputs"
   ansible.builtin.assert:
     that:
@@ -20,15 +21,40 @@
     godfir_plaso_contract_resolved: "{{ godfir_plaso_contract }}"
   tags: [always]
 
-# optional trees: a run is declared for each that exists
-- name: "godfir-plaso | stat the optional source trees"
+# every source tree is optional on disk: a run is declared for each that exists
+- name: "godfir-plaso | stat each source tree"
   ansible.builtin.stat:
-    path: "{{ item }}"
+    path: "{{ item.path }}"
   loop:
-    - "{{ godfir_plaso_vm_dir }}"
-    - "{{ godfir_plaso_loose_dir }}"
-  when: item | length > 0
-  register: godfir_plaso_optional
+    - {name: primary, path: "{{ godfir_plaso_input_dir }}"}
+    - {name: vm, path: "{{ godfir_plaso_vm_dir }}"}
+    - {name: loose, path: "{{ godfir_plaso_loose_dir }}"}
+    - {name: uac, path: "{{ godfir_plaso_uac_dir }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.path | length > 0
+  register: godfir_plaso_trees
+  tags: [always]
+
+- name: "godfir-plaso | resolve the present source trees"
+  ansible.builtin.set_fact:
+    godfir_plaso_present: >-
+      {{ godfir_plaso_trees.results | selectattr('stat', 'defined')
+         | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir')
+         | map(attribute='item') | list }}
+  tags: [always]
+
+# the image stages each UAC collection (its host root and bodyfile) and spools
+# a gzip'd one under /work: never the run's 1 GiB tmpfs
+- name: "godfir-plaso | a disk-backed work dir is set when the UAC tree is present"
+  ansible.builtin.assert:
+    that:
+      - godfir_plaso_work_dir | length > 0
+    fail_msg: >-
+      godfir_plaso needs godfir_plaso_work_dir (disk-backed scratch bound at
+      /work) to timeline the UAC collections under {{ godfir_plaso_uac_dir }}.
+    quiet: true
+  when: godfir_plaso_present | selectattr('name', 'equalto', 'uac') | list | length > 0
   tags: [always]
 
 # facts persist for the whole play, so the run list is reset before accumulating
@@ -37,25 +63,26 @@
     godfir_plaso_runs: []
   tags: [always]
 
-- name: "godfir-plaso | one log2timeline run per source tree"
+- name: "godfir-plaso | one log2timeline run per present source tree"
   ansible.builtin.set_fact:
     godfir_plaso_runs: >-
       {{ godfir_plaso_runs + [{
-           'name': 'log2timeline:' ~ (item | basename),
+           'name': 'log2timeline:' ~ (item.path | basename),
            'contract': godfir_plaso_contract_resolved,
            'image': godfir_plaso_image,
            'subtool': 'log2timeline',
            'env': {'PLASO_LOG2TIMELINE_FORCE': godfir_plaso_force,
                    'PLASO_LOG2TIMELINE_VSS': godfir_plaso_vss,
-                   'PLASO_LOG2TIMELINE_PARSERS': godfir_plaso_parsers},
-           'mounts': [{'host': item, 'path': '/input', 'mode': 'ro'},
-                      {'host': godfir_plaso_out_dir, 'path': '/output', 'mode': 'rw'}],
+                   'PLASO_LOG2TIMELINE_PARSERS': godfir_plaso_parsers,
+                   'PLASO_LOG2TIMELINE_UAC_PARSERS': godfir_plaso_uac_parsers},
+           'mounts': [{'host': item.path, 'path': '/input', 'mode': 'ro'},
+                      {'host': godfir_plaso_out_dir, 'path': '/output', 'mode': 'rw'}]
+                     + ([{'host': godfir_plaso_work_dir ~ '/log2timeline-' ~ item.name, 'path': '/work', 'mode': 'rw'}]
+                        if godfir_plaso_work_dir | length > 0 else []),
          }] }}
-  loop: >-
-    {{ [godfir_plaso_input_dir]
-       + (godfir_plaso_optional.results | default([])
-          | selectattr('stat', 'defined') | selectattr('stat.isdir', 'defined')
-          | selectattr('stat.isdir') | map(attribute='item') | list) }}
+  loop: "{{ godfir_plaso_present }}"
+  loop_control:
+    label: "{{ item.name }}"
   tags: [always]
 
 # psort renders every storage file; it runs last over the SAME tree it writes
@@ -71,8 +98,21 @@
            'env': {'PLASO_PSORT_FORCE': godfir_plaso_force,
                    'PLASO_PSORT_OUTPUT_FORMAT': godfir_plaso_output_format},
            'mounts': [{'host': godfir_plaso_out_dir, 'path': '/input', 'mode': 'ro'},
-                      {'host': godfir_plaso_out_dir, 'path': '/output', 'mode': 'rw'}],
+                      {'host': godfir_plaso_out_dir, 'path': '/output', 'mode': 'rw'}]
+                     + ([{'host': godfir_plaso_work_dir ~ '/psort', 'path': '/work', 'mode': 'rw'}]
+                        if godfir_plaso_work_dir | length > 0 else []),
          }] }}
+  when: godfir_plaso_runs | length > 0
+  tags: [always]
+
+# nothing to timeline is a legitimate no-op — say so and stop before the skeleton
+- name: "godfir-plaso | note when no source tree is present"
+  ansible.builtin.debug:
+    msg: >-
+      plaso: no source tree present (primary {{ godfir_plaso_input_dir }},
+      vm {{ godfir_plaso_vm_dir }}, loose {{ godfir_plaso_loose_dir }},
+      uac {{ godfir_plaso_uac_dir }}) — nothing to timeline.
+  when: godfir_plaso_runs | length == 0
   tags: [always]
 
 # the output tree pre-exists (container-writable) so psort's ro-mount check passes on a fresh host
@@ -81,6 +121,7 @@
     path: "{{ godfir_plaso_out_dir }}"
     state: directory
     mode: "0777"
+  when: godfir_plaso_runs | length > 0
   tags: [always]
 
 - name: "godfir-plaso | run the shared tool-lane skeleton"
@@ -92,4 +133,5 @@
     godfir_run_verify_dir: "{{ godfir_plaso_out_dir }}"
     godfir_run_verify_glob: "timeline.jsonl"
     godfir_run_require_no_failures: false
+  when: godfir_plaso_runs | length > 0
   tags: [always]

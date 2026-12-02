@@ -3,24 +3,30 @@ tool: plaso
 image: get-sybers/plaso:latest
 entrypoint: multi-tool
 description: >
-  Plaso at a pinned PyPI release (libyal built from source), fronted by a
+  Plaso at a pinned upstream git tag (libyal built from source), fronted by a
   dispatcher entrypoint: `plaso-entry <sub-tool>` self-orchestrates
   log2timeline, psort or image_export from that sub-tool's own env block, one
-  output folder per input item, one JSON summary line per run.
+  output folder per input item, one JSON summary line per run. log2timeline
+  also reads a UAC (Unix-like Artifacts Collector) collection, through the
+  baked gomount: the host's [root]/ files and the collector's bodyfile are
+  staged under the work dir as the host's root tree, timelined, and removed.
 subtools: [log2timeline, psort, image_export]
+components:
+  gomount: the static binary built from ../gomount (go install of its published module); log2timeline identifies and stages UAC collections with it
 
 # Every sub-tool reads the reserved variables under its own prefix
 # (PLASO_<SUBTOOL>_INPUT_DIR / _OUT_DIR / _WORK_DIR / _FORCE / _LOG_LEVEL) plus
 # _ARGS, extra argv appended to the tool's command line.
 env:
   # --- log2timeline: evidence -> .plaso storage file --------------------------
-  PLASO_LOG2TIMELINE_INPUT_DIR:     {required: false, default: /input,  desc: 'evidence tree, read-only; every disk image (E01/Ex01/raw/dd/img/vmdk/vhd/vhdx/qcow2/aff4/001/bin) under it and every immediate subdirectory (a staged tree) is an item'}
+  PLASO_LOG2TIMELINE_INPUT_DIR:     {required: false, default: /input,  desc: 'evidence tree, read-only; every disk image (E01/Ex01/raw/dd/img/vmdk/vhd/vhdx/qcow2/aff4/001/bin) under it, every immediate subdirectory (a staged tree), and every UAC collection (the .tar.gz/.tgz/.tar/.zip the Unix-like Artifacts Collector writes) that gomount identify confirms by content is an item; a zip or tar of anything else is skipped, and a collection already timelined is not identified again'}
   PLASO_LOG2TIMELINE_OUT_DIR:       {required: false, default: /output, desc: 'output root, one folder per item holding <item>.plaso + log2timeline.log'}
-  PLASO_LOG2TIMELINE_WORK_DIR:      {required: false, default: /work,   desc: 'plaso temporary directory (writable tmpfs)'}
+  PLASO_LOG2TIMELINE_WORK_DIR:      {required: false, default: /work,   desc: 'plaso temporary directory (writable tmpfs) and, for a UAC collection, its staged host root and gomount''s TMPDIR (a gzip''d collection is spooled there): bind a disk-backed dir to timeline collections'}
   PLASO_LOG2TIMELINE_FORCE:         {required: false, default: "0", type: bool, desc: '1/true/yes/on reruns items that already have a storage file'}
   PLASO_LOG2TIMELINE_VSS:           {required: false, default: "1", type: bool, desc: 'process every VSS store of an image (--vss-stores all)'}
   PLASO_LOG2TIMELINE_WINREG_BINARY: {required: false, default: "1", type: bool, desc: 'keep binary registry values (--extract_winreg_binary)'}
-  PLASO_LOG2TIMELINE_PARSERS:       {required: false, default: "",  desc: "plaso parser preset/list (--parsers); empty = plaso's default"}
+  PLASO_LOG2TIMELINE_PARSERS:       {required: false, default: "",  desc: "plaso parser preset/list (--parsers) for a disk image or staged tree; empty = plaso's default"}
+  PLASO_LOG2TIMELINE_UAC_PARSERS:   {required: false, default: "linux,macos,bodyfile,!filestat", desc: "parser expression (--parsers) for a staged UAC collection; the default turns plaso's OS-detected preset off for the linux + macos presets, reads UAC's bodyfile (the host's own file-system times) and drops filestat (the staged copies' change and birth times are the staging run's, not the host's)"}
   PLASO_LOG2TIMELINE_ARGS:          {required: false, default: "",  desc: 'extra log2timeline argv, space-separated'}
   PLASO_LOG2TIMELINE_LOG_LEVEL:     {required: false, default: info, desc: 'error|warn|info|debug (debug echoes the tool log), stderr only'}
   # --- psort: .plaso -> rendered timeline ---------------------------------------
@@ -57,7 +63,7 @@ summary_schema:
 
 outputs:
   log2timeline:
-    layout: "<OUT_DIR>/<item>/<item>.plaso + log2timeline.log + log2timeline.jsonl (the index that marks the item done); records = storage files produced"
+    layout: "<OUT_DIR>/<item>/<item>.plaso (named after the item's folder, so psort renders beside it) + log2timeline.log (gomount's staging output too, for a UAC collection) + log2timeline.jsonl (the index that marks the item done; a collection's adds source: uac and the parsers); records = storage files produced"
   psort:
     layout: "<OUT_DIR>/<item>/timeline.jsonl + psort.log + psort.jsonl (the index); records = rendered events. <item> is the storage file's name without .plaso — and its folder's name when the file sits in a same-named folder (log2timeline's <item>/<item>.plaso), so OUT_DIR = the log2timeline output root renders every timeline beside its storage file in the one <item>/ folder"
   image_export:

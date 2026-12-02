@@ -49,6 +49,7 @@
     - {name: evtx, path: "{{ godfir_signatures_evtx_dir }}"}
     - {name: disk, path: "{{ godfir_signatures_disk_dir }}"}
     - {name: vm, path: "{{ godfir_signatures_vm_dir }}"}
+    - {name: uac, path: "{{ godfir_signatures_uac_dir }}"}
   loop_control:
     label: "{{ item.name }}"
   register: godfir_signatures_stats
@@ -149,8 +150,9 @@
   tags: [always]
 
 # the scan streams every disk image of the disk-image and VM trees through
-# gomount into goyara — VMDK, VHDX, VHD, QCOW2 and VDI besides E01 and raw
-- name: "godfir-signatures | one scan run per disk-image tree"
+# gomount into goyara — VMDK, VHDX, VHD, QCOW2 and VDI besides E01 and raw —
+# and every UAC collection of the UAC tree (its [root]/ tree, the host's files)
+- name: "godfir-signatures | one scan run per disk-image or UAC tree"
   ansible.builtin.set_fact:
     godfir_signatures_runs: >-
       {{ godfir_signatures_runs + [{
@@ -169,6 +171,7 @@
   loop:
     - {name: disk, path: "{{ godfir_signatures_disk_dir }}"}
     - {name: vm, path: "{{ godfir_signatures_vm_dir }}"}
+    - {name: uac, path: "{{ godfir_signatures_uac_dir }}"}
   loop_control:
     label: "{{ item.name }}"
   when:

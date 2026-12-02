@@ -1,12 +1,14 @@
 # `get-sybers/plaso` — Plaso behind a multi-tool dispatcher
 
-[Plaso](https://github.com/log2timeline/plaso) at a pinned PyPI release
+[Plaso](https://github.com/log2timeline/plaso) at a pinned upstream git tag
 (`PLASO_VERSION`, libyal built from source) with its three entry tools
 (`log2timeline`, `psort`, `image_export`) and the psort wrapper
 (`psort_wrapper.py`, which imports a mounted custom output module so psort
 discovers it, then hands psort the remaining argv). Plaso is python, so python
 and `sh` stay in the image as declared deviations (`bash` is removed); ansible,
 apt, pip, sudo and setuid binaries are gone and the image runs as uid 2000.
+[gomount](../gomount/README.md) (`GOMOUNT_VERSION`, static) is baked in so
+`log2timeline` can read UAC collections.
 
 The ENTRYPOINT is **plaso-entry**, the dispatcher of
 [`contract.yml`](contract.yml): named with a sub-tool and nothing else, it
@@ -24,7 +26,18 @@ plaso-entry image_export     disk images   -> one extracted artefact tree per it
 Each sub-tool walks its own `PLASO_<SUBTOOL>_INPUT_DIR` (default `/input`,
 mounted read-only):
 
-- `log2timeline`: every disk image (`.E01 .Ex01 .raw .dd .img .vmdk .vhd .vhdx .qcow2 .aff4 .001 .bin`) anywhere under the tree, plus every immediate subdirectory (a staged evidence tree), is one item.
+- `log2timeline`: every disk image (`.E01 .Ex01 .raw .dd .img .vmdk .vhd .vhdx .qcow2 .aff4 .001 .bin`) anywhere under the tree, plus every immediate subdirectory (a staged evidence tree), is one item. So is every **UAC collection** under the tree: a `.tar.gz`/`.tgz`/`.tar`/`.zip` (what the [Unix-like Artifacts Collector](https://github.com/tclahr/uac) writes) that `gomount identify` confirms by content. A zip or tar of anything else is skipped, and said so on stderr. A collection whose index already exists is not identified again, except under `FORCE`.
+
+  A collection is timelined from a **staged host root**. gomount materialises
+  the host's files (volume 1, `[root]/`, every file at its own path with its
+  modification time) into `<WORK_DIR>/uac-stage/<item>/`, and the collector's
+  bodyfile (volume 2, `bodyfile/bodyfile.txt`) into that stage's `[uac]/`. The
+  stage root is the host root, so plaso's preprocessing finds the OS, hostname
+  and timezone where it looks. `log2timeline` runs over the stage with
+  `PLASO_LOG2TIMELINE_UAC_PARSERS`, and the stage is removed afterwards. Every
+  gomount call gets `TMPDIR=<WORK_DIR>`, because a gzip'd collection is
+  decompressed into a spool there. Bind a disk-backed `WORK_DIR` to timeline
+  collections. A collection gomount cannot read fails its item.
 - `psort`: every `*.plaso` storage file is one item.
 - `image_export`: every disk image is one item.
 
@@ -51,7 +64,8 @@ Sub-tool specific — `log2timeline`: `PLASO_LOG2TIMELINE_INPUT_DIR`,
 |---|---|---|
 | `PLASO_LOG2TIMELINE_VSS` | `1` | process every VSS store of an image (`--vss-stores all`) |
 | `PLASO_LOG2TIMELINE_WINREG_BINARY` | `1` | keep binary registry values (`--extract_winreg_binary`) |
-| `PLASO_LOG2TIMELINE_PARSERS` | *(empty)* | parser preset or list (`--parsers`); empty = plaso's default |
+| `PLASO_LOG2TIMELINE_PARSERS` | *(empty)* | parser preset or list (`--parsers`) for a disk image or staged tree; empty = plaso's default |
+| `PLASO_LOG2TIMELINE_UAC_PARSERS` | `linux,macos,bodyfile,!filestat` | parser expression for a staged UAC collection. An explicit expression turns plaso's OS-detected preset off. `linux` + `macos` cover every Unix UAC collects. `bodyfile` reads UAC's `bodyfile.txt`, the host's own file-system times. `!filestat` drops the stat of the staged **copies**, whose change and birth times are the staging run's, not the host's |
 
 `psort`: `PLASO_PSORT_INPUT_DIR`, `PLASO_PSORT_OUT_DIR`, `PLASO_PSORT_WORK_DIR`,
 `PLASO_PSORT_FORCE`, `PLASO_PSORT_ARGS`, `PLASO_PSORT_LOG_LEVEL`, and:
@@ -81,7 +95,7 @@ run unless `FORCE` is set.
 
 | Sub-tool | Per item | `records` |
 |---|---|---|
-| `log2timeline` | `<OUT_DIR>/<item>/<item>.plaso`, `log2timeline.log`, `log2timeline.jsonl` | storage files produced |
+| `log2timeline` | `<OUT_DIR>/<item>/<item>.plaso` (named after the item's folder, so `psort` renders beside it), `log2timeline.log` (gomount's staging output too, for a collection), `log2timeline.jsonl` (a collection's adds `source: uac` and the `parsers`) | storage files produced |
 | `psort` | `<OUT_DIR>/<item>/timeline.jsonl`, `psort.log`, `psort.jsonl` — `<item>` is the storage file's name without `.plaso`, or its folder's name when the file sits in a same-named folder (log2timeline's `<item>/<item>.plaso`), so `OUT_DIR` = the log2timeline output root renders every timeline **beside** its storage file in the one `<item>/` folder | rendered events |
 | `image_export` | `<OUT_DIR>/<item>/export/…`, `image_export.log` (stdout/stderr), `image_export-plaso.log` (plaso's own `--logfile`), `image_export.jsonl` | files exported |
 

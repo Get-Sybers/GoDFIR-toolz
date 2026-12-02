@@ -5,10 +5,20 @@ godfir_plaso_contract: "{{ role_path }}/files/contract.yml"
 
 # REQUIRED inputs, passed by the caller (discovery lives in the consumer):
 godfir_plaso_input_dir: ""   # the primary source tree (e.g. disk images), read-only
-godfir_plaso_out_dir: ""     # the output root (holds <host>.plaso + timeline.jsonl)
-# optional extra source trees (processed when non-empty); empty = skipped
+godfir_plaso_out_dir: ""     # the output root (holds <host>/<host>.plaso + timeline.jsonl)
+# optional extra source trees; every tree, the primary included, gets a
+# log2timeline run when it exists on disk and is skipped when it does not
 godfir_plaso_vm_dir: ""
 godfir_plaso_loose_dir: ""
+# UAC collections (uac-<host>-<os>-<ts>.tar.gz|.tar|.zip, the Unix-like
+# Artifacts Collector's archive of a host): the image stages each collection's
+# host root and bodyfile under /work and timelines that
+godfir_plaso_uac_dir: ""
+
+# disk-backed scratch bound at /work for every run (plaso's temporary
+# directory; for the UAC run also the staged host root and gomount's spool);
+# empty = the /work tmpfs. Required when the UAC tree is present.
+godfir_plaso_work_dir: ""
 
 # empty = the contract's image; set to pin a digest
 godfir_plaso_image: ""
@@ -16,6 +26,9 @@ godfir_plaso_image: ""
 godfir_plaso_vss: true
 # parser preset/list; empty = plaso's default
 godfir_plaso_parsers: ""
+# parser expression for a UAC collection; empty = the image's default
+# (linux,macos,bodyfile,!filestat — the contract's PLASO_LOG2TIMELINE_UAC_PARSERS)
+godfir_plaso_uac_parsers: ""
 # json_line renders one event per line
 godfir_plaso_output_format: json_line
 godfir_plaso_force: false

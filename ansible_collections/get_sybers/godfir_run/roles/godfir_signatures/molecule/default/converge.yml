@@ -4,7 +4,9 @@
   gather_facts: false
   vars:
     m_files: /tmp/godfir_signatures_molecule/files
+    m_uac: /tmp/godfir_signatures_molecule/UAC
     m_out: /tmp/godfir_signatures_molecule/out
+    m_work: /tmp/godfir_signatures_molecule/work
   tasks:
     - name: "converge | the files evidence tree exists"
       ansible.builtin.file:
@@ -29,5 +31,33 @@
           - godfir_run_runs_built[0].argv | last == 'yara'
           - godfir_run_runs_built[0].argv | select('search', m_files ~ ':/input:ro') | list | length == 1
           - godfir_run_runs_built[0].argv | select('search', m_out ~ '/yara:/output:rw') | list | length == 1
+        fail_msg: "built signatures argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
+        quiet: true
+
+    - name: "converge | the UAC evidence tree exists"
+      ansible.builtin.file:
+        path: "{{ m_uac }}"
+        state: directory
+        mode: "0755"
+
+    - name: "converge | build the signatures run specs (scan over the UAC tree only)"
+      ansible.builtin.include_role:
+        name: godfir_signatures
+      vars:
+        godfir_signatures_files_dir: ""
+        godfir_signatures_uac_dir: "{{ m_uac }}"
+        godfir_signatures_out_dir: "{{ m_out }}"
+        godfir_signatures_work_dir: "{{ m_work }}"
+        godfir_signatures_lanes: [scan]
+
+    - name: "converge | one scan run over the UAC collections, spooling on the disk-backed /work"
+      ansible.builtin.assert:
+        that:
+          - godfir_run_runs_built | length == 1
+          - godfir_run_runs_built[0].name == 'scan:uac'
+          - godfir_run_runs_built[0].argv | last == 'scan'
+          - godfir_run_runs_built[0].argv | select('search', m_uac ~ ':/input:ro') | list | length == 1
+          - godfir_run_runs_built[0].argv | select('search', m_out ~ '/yara:/output:rw') | list | length == 1
+          - godfir_run_runs_built[0].argv | select('search', m_work ~ '/scan-uac:/work:rw') | list | length == 1
         fail_msg: "built signatures argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
         quiet: true

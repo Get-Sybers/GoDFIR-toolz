@@ -223,6 +223,92 @@ func TestScanPipe(t *testing.T) {
 	}
 }
 
+// A UAC collection is a scan item when gomount identify confirms it: a zip of
+// anything else, an archive identify cannot read and the acquisition-log
+// sidecar are not. A collection already scanned is taken without a second
+// identify (FORCE identifies afresh), and every gomount child spools on the
+// work dir.
+func TestScanOverCollections(t *testing.T) {
+	in := t.TempDir()
+	for _, f := range []string{
+		"disk.E01",
+		"uac-web01-linux-20260101000000.tar.gz", "uac-web01-linux-20260101000000.log",
+		"uac-mac01-macos-20260101000000.zip",
+		"done/uac-db01-linux-20250101000000.tar",
+		"notes.zip", "broken.tgz",
+	} {
+		if err := os.MkdirAll(filepath.Join(in, filepath.Dir(f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(in, f), []byte("x"), 0o644)
+	}
+	env := map[string]string{"SIGNATURES_SCAN_INPUT_DIR": in}
+	cfg := cfgFor(t, "SIGNATURES_SCAN", env)
+	cfg.Tool, cfg.OutDir = "scan", t.TempDir()
+	// the already-scanned collection: its record file exists
+	doneRec := filepath.Join(cfg.OutDir, "done_uac-db01-linux-20250101000000.tar", "scan.jsonl")
+	os.MkdirAll(filepath.Dir(doneRec), 0o755)
+	os.WriteFile(doneRec, nil, 0o644)
+
+	calls := filepath.Join(t.TempDir(), "calls")
+	gomountBinary = stub(t, "gomount", `printf '%s TMPDIR=%s\n' "$*" "$TMPDIR" >> `+shQuote(calls)+`
+case "$1" in
+identify)
+  case "$2" in
+    *uac-*) printf '{"volumes":[{"volume":1,"source":"[root]","fstype":"uac"},{"volume":2,"source":"uac","fstype":"uac-meta"}]}' ;;
+    *broken*) echo "gomount: open image: unexpected EOF" >&2; exit 1 ;;
+    *) printf '{"volumes":[]}' ;;
+  esac ;;
+stream) printf 'tar-bytes' ;;
+esac`)
+	items, err := discoverScan(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range items {
+		rel, _ := filepath.Rel(in, it)
+		got = append(got, rel)
+	}
+	want := []string{"disk.E01", "done/uac-db01-linux-20250101000000.tar",
+		"uac-mac01-macos-20260101000000.zip", "uac-web01-linux-20260101000000.tar.gz"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("discover = %v, want %v", got, want)
+	}
+	raw, _ := os.ReadFile(calls)
+	if strings.Contains(string(raw), "uac-db01") {
+		t.Errorf("an already-scanned collection was identified again: %s", raw)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if !strings.HasSuffix(line, "TMPDIR="+cfg.WorkDir) {
+			t.Errorf("gomount ran without TMPDIR on the work dir: %q", line)
+		}
+	}
+
+	// FORCE identifies every candidate afresh
+	os.Remove(calls)
+	cfg.Force = true
+	if _, err := discoverScan(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(calls); !strings.Contains(string(raw), "identify "+filepath.Join(in, "done", "uac-db01-linux-20250101000000.tar")) {
+		t.Errorf("FORCE did not re-identify the scanned collection: %s", raw)
+	}
+
+	// a collection streams like an image: its archive, the default volume, TMPDIR on the work dir
+	os.Remove(calls)
+	goyaraBinary = stub(t, "goyara", `cat >/dev/null; printf '{"rule":"webshell"}\n'`)
+	var out bytes.Buffer
+	n, err := processScan(cfg, filepath.Join(in, "uac-web01-linux-20260101000000.tar.gz"), t.TempDir(), &out)
+	if err != nil || n != 1 {
+		t.Fatalf("process collection = %d, %v", n, err)
+	}
+	raw, _ = os.ReadFile(calls)
+	if want := "stream " + filepath.Join(in, "uac-web01-linux-20260101000000.tar.gz") + " TMPDIR=" + cfg.WorkDir; strings.TrimSpace(string(raw)) != want {
+		t.Errorf("gomount call = %q, want %q", strings.TrimSpace(string(raw)), want)
+	}
+}
+
 func TestPassthroughPath(t *testing.T) {
 	hayabusaBinary = stub(t, "hayabusa", "exit 0")
 	if p, err := passthroughPath("hayabusa"); err != nil || p != hayabusaBinary {
