@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UAC-release image digests recorded (`plaso v0.3.0`, `signatures v0.3.0`).**
+  The two Build & Push runs (46828888891, 46828892511, from main @ `c6b3f92`,
+  the #132 merge) published the images to `ghcr.io/get-sybers/godfir-toolz/`;
+  each image-index digest is recorded in both `images.yml` copies under its
+  `release:`, so both are again pulled by tag and verified by digest:
+  - `plaso:v0.3.0` → `sha256:3196b67714fe2ec67360858876a7ab0febf2c87c23fc370dd35208f21e4dc9ff`
+  - `signatures:v0.3.0` → `sha256:93e2138ed739fd9c6abe2c12d2fa4a05fe0980d11265b95d6652ea6d406119b4`
 - **UAC collections in the `plaso` and `signatures` lanes (`plaso v0.3.0`,
   `signatures v0.3.0`).** Both tools now read the archive the Unix-like
   Artifacts Collector writes (`uac-<host>-<os>-<ts>.tar.gz`, `.tar` or
