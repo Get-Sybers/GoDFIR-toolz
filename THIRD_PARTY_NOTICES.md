@@ -172,6 +172,15 @@ layered:
   records every file's source, licence and revision. The build keeps both.
 - The build drops only the bundle's manual (`docs/`, `pics/`) and the
   byte-identical second copies of `rules/` and `gui/` under `_internal/`.
+- **Records mode's rulesets** (`/opt/dxdfir/zircolite/records`) are SigmaHQ
+  rules too, under the same DRL-1.1: a build stage fetches
+  [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) at the commit the
+  bundle's own rulesets come from (`SIGMA_COMMIT`, checked against the
+  fetched tree) and [`signatures/sigma_records.py`](signatures/sigma_records.py)
+  converts them with pySigma (LGPL-2.1, build stage only, not in the image)
+  onto the Go parsers' record fields. SigmaHQ's licence file travels beside
+  them as `LICENSE.SigmaHQ`; each converted rule keeps its title, id, author
+  and references.
 
 ## Elastic detection rules-as-code — the Byakugan engine's own
 

@@ -70,6 +70,9 @@ var (
 	// runtime, dependencies and rulesets) under /opt/dxdfir/zircolite
 	zircoliteHome   = "/opt/dxdfir/zircolite"
 	zircoliteBinary = "/opt/dxdfir/zircolite/Zircolite"
+	// records mode's rules: SigmaHQ converted onto the Go parsers' records at
+	// build time (sigma_records.py), with the records.json manifest
+	zircoliteRecordsRules = "/opt/dxdfir/zircolite/records"
 )
 
 const (
@@ -568,6 +571,13 @@ func discoverZircolite(cfg *batchConfig) ([]string, error) {
 	if lvl := strings.ToLower(cfg.env("MIN_LEVEL", "")); !zircoliteLevels[lvl] {
 		return nil, fmt.Errorf("%s_MIN_LEVEL: %q is not one of informational|low|medium|high|critical", cfg.Prefix, lvl)
 	}
+	switch src := zircoliteSourceMode(cfg); src {
+	case "raw":
+	case "records":
+		return discoverRecords(cfg)
+	default:
+		return nil, fmt.Errorf("%s_SOURCE: %q is not raw or records", cfg.Prefix, src)
+	}
 	entries, err := os.ReadDir(cfg.InputDir)
 	if err != nil {
 		return nil, err
@@ -603,6 +613,9 @@ func discoverZircolite(cfg *batchConfig) ([]string, error) {
 // into the record file with the family as LogType. A host with no log
 // Zircolite reads is an empty result, not a failure.
 func processZircolite(cfg *batchConfig, item, _ string, w io.Writer) (int, error) {
+	if zircoliteSourceMode(cfg) == "records" {
+		return processRecords(cfg, item, w)
+	}
 	tree := item
 	if st, err := os.Stat(item); err == nil && st.Mode().IsRegular() {
 		scratch, cleanup, err := stageImage(cfg, item, zircoliteImageSelectors...)
@@ -655,14 +668,9 @@ func processZircolite(cfg *batchConfig, item, _ string, w io.Writer) (int, error
 	return records, nil
 }
 
-// runZircolite is one Zircolite run over events for one log family and glob;
-// it copies the detections timeline into enc, each row tagged with LogType,
-// and returns the rows copied. Zircolite's exit 0 covers a run with and
-// without detections; any other exit fails the item.
+// runZircolite is one raw-mode Zircolite run over events for one log family
+// and glob, the family's input flags and ruleset on the command line.
 func runZircolite(cfg *batchConfig, src zircoliteSource, events, glob, tag string, enc *json.Encoder) (int, error) {
-	timeline := filepath.Join(cfg.WorkDir, ".zircolite-"+tag+".jsonl")
-	os.Remove(timeline)
-	defer os.Remove(timeline)
 	rules := cfg.env("RULES", "") // an operator ruleset replaces both baked ones
 	if rules == "" {
 		rules = cfg.env(src.rulesEnv, src.rules)
@@ -672,7 +680,21 @@ func runZircolite(cfg *batchConfig, src zircoliteSource, events, glob, tag strin
 	if src.name != "evtx" {
 		args = append(args, "--file-pattern", glob)
 	}
-	args = append(args, "--ruleset", rules, "--timeline", timeline, "--timeline-scope", "detections",
+	args = append(args, "--ruleset", rules)
+	return zircoliteRun(cfg, args, tag, map[string]any{"LogType": src.name},
+		fmt.Sprintf("%s, %s", src.name, glob), enc)
+}
+
+// zircoliteRun runs Zircolite with args (its input and ruleset), writing a
+// detections-scope timeline (one JSON line per detection) under the work dir,
+// and copies its rows into enc with fields set on each; it returns the rows
+// copied. Zircolite's exit 0 covers a run with and without detections; any
+// other exit fails the item.
+func zircoliteRun(cfg *batchConfig, args []string, tag string, fields map[string]any, label string, enc *json.Encoder) (int, error) {
+	timeline := filepath.Join(cfg.WorkDir, ".zircolite-"+tag+".jsonl")
+	os.Remove(timeline)
+	defer os.Remove(timeline)
+	args = append(append([]string(nil), args...), "--timeline", timeline, "--timeline-scope", "detections",
 		"--nolog", "-q")
 	if lvl := strings.ToLower(cfg.env("MIN_LEVEL", "")); lvl != "" {
 		args = append(args, "--min-level", lvl)
@@ -691,7 +713,7 @@ func runZircolite(cfg *batchConfig, src zircoliteSource, events, glob, tag strin
 	if err := cmd.Run(); err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			return 0, fmt.Errorf("zircolite (%s, %s) exited %d", src.name, glob, ee.ExitCode())
+			return 0, fmt.Errorf("zircolite (%s) exited %d", label, ee.ExitCode())
 		}
 		return 0, fmt.Errorf("zircolite: %w", err)
 	}
@@ -712,13 +734,148 @@ func runZircolite(cfg *batchConfig, src zircoliteSource, events, glob, tag strin
 		if err := json.Unmarshal([]byte(line), &row); err != nil {
 			return n, fmt.Errorf("zircolite timeline: %w", err)
 		}
-		row["LogType"] = src.name
+		for k, v := range fields {
+			row[k] = v
+		}
 		if err := enc.Encode(row); err != nil {
 			return n, err
 		}
 		n++
 	}
 	return n, sc.Err()
+}
+
+// ---- zircolite records mode (Sigma over the Go parsers' records) -------------------------
+
+// zircoliteSourceMode is SIGNATURES_ZIRCOLITE_SOURCE: raw (the logs
+// themselves, Zircolite's own parsers) or records (what the Go parsers
+// already emitted: <INPUT_DIR>/<sub-tool>/<asset>.jsonl).
+func zircoliteSourceMode(cfg *batchConfig) string {
+	return strings.ToLower(cfg.env("SOURCE", "raw"))
+}
+
+// recordsManifest is records.json, what sigma_records.py writes beside the
+// rulesets: per target, the host platform it applies to, the parser
+// sub-tools whose records it reads and its ruleset file.
+type recordsManifest struct {
+	Source   string          `json:"source"`
+	Revision string          `json:"revision"`
+	Targets  []recordsTarget `json:"targets"`
+}
+
+type recordsTarget struct {
+	Name     string   `json:"name"`
+	Platform string   `json:"platform"`
+	Subtools []string `json:"subtools"`
+	Ruleset  string   `json:"ruleset"`
+	Rules    int      `json:"rules"`
+}
+
+// macOSParsers are the parser sub-tools only a Mac yields records for: an
+// asset with records from one of them is a macOS host, any other a Linux one.
+var macOSParsers = []string{"golaunchd", "gofsevents"}
+
+func recordsRulesDir(cfg *batchConfig) string {
+	return cfg.env("RECORDS_RULES", zircoliteRecordsRules)
+}
+
+func loadRecordsManifest(cfg *batchConfig) (recordsManifest, error) {
+	var m recordsManifest
+	path := filepath.Join(recordsRulesDir(cfg), "records.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return m, fmt.Errorf("%s_RECORDS_RULES: %w", cfg.Prefix, err)
+	}
+	if err := json.Unmarshal(raw, &m); err != nil || len(m.Targets) == 0 {
+		return m, fmt.Errorf("%s_RECORDS_RULES: %s is not a records manifest with targets", cfg.Prefix, path)
+	}
+	return m, nil
+}
+
+// discoverRecords: every evidence asset any target's parser wrote records
+// for (<INPUT_DIR>/<sub-tool>/<asset>.jsonl, the Go lanes' flat layout) is
+// one item, named after the asset. Only the sub-tool folders directly under
+// the input are read: a collection's own tree below it is that collection's.
+func discoverRecords(cfg *batchConfig) ([]string, error) {
+	if cfg.env("RULES", "") != "" {
+		return nil, fmt.Errorf("%s_RULES applies to raw mode; records mode reads %s_RECORDS_RULES", cfg.Prefix, cfg.Prefix)
+	}
+	m, err := loadRecordsManifest(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(cfg.InputDir); err != nil {
+		return nil, err
+	}
+	subtools := map[string]bool{}
+	for _, t := range m.Targets {
+		for _, s := range t.Subtools {
+			subtools[s] = true
+		}
+	}
+	assets := map[string]bool{}
+	for s := range subtools {
+		entries, err := os.ReadDir(filepath.Join(cfg.InputDir, s))
+		if err != nil {
+			continue // that parser wrote nothing here
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".jsonl") {
+				assets[strings.TrimSuffix(e.Name(), ".jsonl")] = true
+			}
+		}
+	}
+	var items []string
+	for a := range assets {
+		items = append(items, filepath.Join(cfg.InputDir, a))
+	}
+	sort.Strings(items)
+	return items, nil
+}
+
+// processRecords runs every target of the asset's platform over the records
+// its parsers wrote for the asset: one Zircolite run per (target, sub-tool),
+// its ruleset already fitted to that sub-tool's native fields. Rows carry the
+// target as LogType and the sub-tool as Parser.
+func processRecords(cfg *batchConfig, item string, w io.Writer) (int, error) {
+	m, err := loadRecordsManifest(cfg)
+	if err != nil {
+		return 0, err
+	}
+	asset := filepath.Base(item)
+	has := func(subtool string) bool {
+		st, err := os.Stat(filepath.Join(cfg.InputDir, subtool, asset+".jsonl"))
+		return err == nil && st.Mode().IsRegular()
+	}
+	platform := "linux"
+	for _, p := range macOSParsers {
+		if has(p) {
+			platform = "macos"
+		}
+	}
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	records := 0
+	for _, t := range m.Targets {
+		if t.Platform != platform || t.Rules == 0 {
+			continue
+		}
+		for _, s := range t.Subtools {
+			if !has(s) {
+				continue
+			}
+			args := []string{"--events", filepath.Join(cfg.InputDir, s), "--jsonl",
+				"--file-pattern", asset + ".jsonl", "--timefield", "EventTime",
+				"--ruleset", filepath.Join(recordsRulesDir(cfg), t.Ruleset)}
+			n, err := zircoliteRun(cfg, args, t.Name+"-"+s, map[string]any{"LogType": t.Name, "Parser": s},
+				t.Name+", "+s, enc)
+			records += n
+			if err != nil {
+				return records, err
+			}
+		}
+	}
+	return records, nil
 }
 
 // ---- UAC collections ---------------------------------------------------------------------

@@ -16,14 +16,18 @@ scratch="$(mktemp -d)"
 # the image writes its output as uid 2000: what the host user cannot remove
 # is left for the OS's tmp reaper rather than failing a passed test
 trap 'rm -rf "$scratch" 2>/dev/null || true' EXIT
-mkdir -p "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/hosts" "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/out-zircolite" "$scratch/work"
+mkdir -p "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/hosts" "$scratch/records" "$scratch/out-records" "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/out-zircolite" "$scratch/work"
 cp -R "$here/fixtures/staged/." "$scratch/staged/"
 cp -R "$here/fixtures/pcaps/." "$scratch/pcaps/"
 cp -R "$here/fixtures/evtx/." "$scratch/evtx/"
 # zircolite: a Windows host (the .evtx fixture) beside a Linux one
 cp -R "$here/fixtures/evtx/hostA" "$scratch/hosts/winhost"
 cp -R "$here/fixtures/linux/lin01" "$scratch/hosts/lin01"
-chmod -R a+rX "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/hosts"
+# zircolite records mode: godaemonhunter's records for a Linux and a macOS asset
+cp -R "$here/fixtures/records/." "$scratch/records/"
+rm -f "$scratch/records/README.txt"
+chmod -R a+rX "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/hosts" "$scratch/records"
+chmod 777 "$scratch/out-records"
 chmod 777 "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/out-zircolite" "$scratch/work"
 
 IMAGE="${IMAGE:-contract-test/signatures:latest}"
@@ -153,6 +157,23 @@ echo "== yara: bad environment (missing input mount), expect exit 2"
 sed 's|^SIGNATURES_YARA_INPUT_DIR=.*|SIGNATURES_YARA_INPUT_DIR=/does-not-exist|' "$scratch/env-yara" >"$scratch/env-bad"
 rc=0; run yara "$scratch/staged" "$scratch/out-yara" "$scratch/env-bad" "$scratch/bad.out" "$scratch/bad.err" || rc=$?
 check "$scratch/bad.out" 2 "$rc" config_error || { cat "$scratch/bad.err" >&2; exit 1; }
+
+echo "== zircolite: records mode over Go parser records, expect exit 0"
+sed 's|^SIGNATURES_ZIRCOLITE_FORCE=.*|SIGNATURES_ZIRCOLITE_FORCE=0|' "$scratch/env-zircolite" >"$scratch/env-records"
+printf 'SIGNATURES_ZIRCOLITE_SOURCE=records\n' >>"$scratch/env-records"
+rc=0; run zircolite "$scratch/records" "$scratch/out-records" "$scratch/env-records" "$scratch/records.out" "$scratch/records.err" || rc=$?
+check "$scratch/records.out" 0 "$rc" ok || { cat "$scratch/records.err" >&2; exit 1; }
+python3 - "$scratch/records.out" "$scratch/out-records" <<'PY' || exit 1
+import json, os, sys
+s = json.load(open(sys.argv[1])); out = sys.argv[2]
+if s["inputs"] != 2 or s["processed"] != 2:
+    sys.exit(f"FAIL records mode must process both assets: {s}")
+for asset, want in (("web01", {"auditd_exec", "linux_command", "linux_keyword_syslog"}), ("mac01", {"macos_command"})):
+    got = {json.loads(l)["LogType"] for l in open(os.path.join(out, asset, "zircolite.jsonl"))}
+    if got != want:
+        sys.exit(f"FAIL records {asset}: detections from {sorted(got)}, want {sorted(want)}")
+print(f"zircolite records: {s['records']} detections over web01 (Linux) and mac01 (macOS)")
+PY
 
 echo "== zircolite: bad MIN_LEVEL, expect exit 2"
 printf 'SIGNATURES_ZIRCOLITE_MIN_LEVEL=severe\n' | cat "$scratch/env-zircolite" - >"$scratch/env-badlevel"

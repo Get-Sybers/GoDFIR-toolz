@@ -13,6 +13,7 @@ components:
   goyara: built inside this image from ./goyara (libyara via cgo); no image of its own
   gomount: the static binary built from ../gomount, used by the scan sub-tool (and by hayabusa and zircolite to pull an image's logs)
   zircolite: the pinned Zircolite release bundle (github.com/wagga40/Zircolite, LGPL-3.0-or-later; its own Python runtime, dependencies and Sigma rulesets, each ruleset under its source's licence in rules/licenses/) at /opt/dxdfir/zircolite
+  zircolite-records: SigmaHQ (DRL-1.1, LICENSE.SigmaHQ beside them) at the revision the bundle's own rulesets come from, converted at build time by sigma_records.py (pySigma's SQLite backend) onto the Go parsers' native record fields, one ruleset per record shape plus records.json, at /opt/dxdfir/zircolite/records
 
 # Every sub-tool reads the reserved variables under its own prefix
 # (SIGNATURES_<SUBTOOL>_INPUT_DIR / _OUT_DIR / _WORK_DIR / _FORCE / _FORMAT /
@@ -61,14 +62,16 @@ env:
   SIGNATURES_SCAN_LOG_LEVEL: {required: false, default: info,    desc: 'error|warn|info|debug, stderr only'}
 
   # --- zircolite: Sigma rules (Zircolite) over Windows, auditd and Sysmon-for-Linux logs ---
-  SIGNATURES_ZIRCOLITE_INPUT_DIR:  {required: false, default: /input,  desc: 'read-only; every immediate subdirectory holding a log Zircolite reads is an item (a host: Windows .evtx; Linux auditd audit.log*; Sysmon for Linux in syslog*/messages*; a Linux root tree is read under its var/log), the root itself when it holds one directly, and so is every disk image and every UAC collection (gomount identify confirms it) directly under it: the baked gomount pulls the Windows event logs and the Linux audit and syslog files into WORK_DIR while Zircolite runs, nothing is exported'}
+  SIGNATURES_ZIRCOLITE_SOURCE:     {required: false, default: raw,     desc: 'raw: the logs themselves, read by Zircolite''s own parsers (below); records: what the Go parsers already emitted (godaemonhunter''s <INPUT_DIR>/<sub-tool>/<asset>.jsonl), with SigmaHQ fitted onto their native fields at build time (RECORDS_RULES); anything else is a config error'}
+  SIGNATURES_ZIRCOLITE_RECORDS_RULES: {required: false, default: /opt/dxdfir/zircolite/records, desc: 'records mode: the rulesets sigma_records.py writes, with their records.json manifest (per target: host platform, parser sub-tools, ruleset); a mounted directory sigma_records.py built from other Sigma overrides the baked one'}
+  SIGNATURES_ZIRCOLITE_INPUT_DIR:  {required: false, default: /input,  desc: 'read-only. records mode: a Go parser output root, every evidence asset any target''s parser wrote <sub-tool>/<asset>.jsonl for is one item (a Mac when golaunchd or gofsevents wrote records for it, else Linux). raw mode: every immediate subdirectory holding a log Zircolite reads is an item (a host: Windows .evtx; Linux auditd audit.log*; Sysmon for Linux in syslog*/messages*; a Linux root tree is read under its var/log), the root itself when it holds one directly, and so is every disk image and every UAC collection (gomount identify confirms it) directly under it: the baked gomount pulls the Windows event logs and the Linux audit and syslog files into WORK_DIR while Zircolite runs, nothing is exported'}
   SIGNATURES_ZIRCOLITE_OUT_DIR:    {required: false, default: /output, desc: 'output root, one folder per item holding zircolite.jsonl'}
   SIGNATURES_ZIRCOLITE_WORK_DIR:   {required: false, default: /work,   desc: 'scratch (writable tmpfs); an image''s logs are pulled here, a gzip''d UAC collection is spooled here, and Zircolite keeps its rule-analysis cache and temporary files here, so bind a disk-backed dir for large images'}
   SIGNATURES_ZIRCOLITE_FORCE:      {required: false, default: "0", type: bool, desc: '1/true/yes/on reruns items that already have output'}
   SIGNATURES_ZIRCOLITE_FORMAT:     {required: false, default: json,    desc: 'record format; json (JSONL) is the only format'}
   SIGNATURES_ZIRCOLITE_WINDOWS_RULESET: {required: false, default: /opt/dxdfir/zircolite/rules/rules_windows_merged.json, desc: 'ruleset for .evtx (Zircolite''s default: Sysmon and the generic Windows channels, SigmaHQ); any rules_*_windows_*.json the bundle ships, or a mounted one'}
   SIGNATURES_ZIRCOLITE_LINUX_RULESET:   {required: false, default: /opt/dxdfir/zircolite/rules/rules_linux.json, desc: 'ruleset for auditd and Sysmon for Linux (SigmaHQ); any rules_*_linux.json the bundle ships, or a mounted one'}
-  SIGNATURES_ZIRCOLITE_RULES:      {required: false, default: "",      desc: 'a mounted operator ruleset — a Zircolite JSON ruleset, or a Sigma YAML rule or directory Zircolite converts — used for every log family instead of the two above'}
+  SIGNATURES_ZIRCOLITE_RULES:      {required: false, default: "",      desc: 'raw mode only (a config error in records mode): a mounted operator ruleset — a Zircolite JSON ruleset, or a Sigma YAML rule or directory Zircolite converts — used for every log family instead of the two above'}
   SIGNATURES_ZIRCOLITE_MIN_LEVEL:  {required: false, default: "",      desc: 'load only the rules at this level and above (Zircolite --min-level): informational|low|medium|high|critical; empty = every level'}
   SIGNATURES_ZIRCOLITE_ARGS:       {required: false, default: "",      desc: 'extra Zircolite argv, space-separated'}
   SIGNATURES_ZIRCOLITE_LOG_LEVEL:  {required: false, default: info,    desc: 'error|warn|info|debug, stderr only'}
@@ -96,7 +99,7 @@ outputs:
   scan:
     layout: "<OUT_DIR>/<item>/scan.jsonl — goyara's hit records {tool, source, rule, namespace, target, tags, strings}; records = hits"
   zircolite:
-    layout: "<OUT_DIR>/<item>/zircolite.jsonl — one record per detection: Zircolite's detections-scope timeline row (Timestamp, Computer, Channel, EventID, RecordID, Level, RuleTitle, Details, ExtraFields, RuleID, Tactics, Techniques, SourceFile) plus LogType (evtx|auditd|sysmon_linux); records = detections. An auditd row's Computer is Zircolite's placeholder (auditd records carry no host name)"
+    layout: "<OUT_DIR>/<item>/zircolite.jsonl — one record per detection: Zircolite's detections-scope timeline row (Timestamp, Computer, Channel, EventID, RecordID, Level, RuleTitle, Details, ExtraFields, RuleID, Tactics, Techniques, SourceFile) plus LogType (evtx|auditd|sysmon_linux); records = detections. An auditd row's Computer is Zircolite's placeholder (auditd records carry no host name); records mode: <OUT_DIR>/<asset>/zircolite.jsonl, LogType the target (auditd_exec, linux_command, linux_sudo, linux_keyword_syslog, linux_keyword_journal, macos_command: records.json) plus Parser, the sub-tool whose records matched; a record with no time of its own (a bash history line) leaves Timestamp null"
   item_naming: "<item> is the input path relative to INPUT_DIR with path separators and whitespace folded to _"
 
 hardening:

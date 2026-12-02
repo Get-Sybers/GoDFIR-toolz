@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -557,5 +558,125 @@ func TestPassthroughEnv(t *testing.T) {
 	env, _ = passthroughEnv(zircoliteBinary, []string{"ZIRCOLITE_CACHE_DIR=/work/c"})
 	if strings.Join(env, " ") != "ZIRCOLITE_CACHE_DIR=/work/c" {
 		t.Errorf("operator cache dir not kept: %v", env)
+	}
+}
+
+// recordsFixture writes a records.json manifest (what sigma_records.py
+// emits) into a rules dir and returns the dir.
+func recordsFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	m := `{"source":"SigmaHQ/sigma","revision":"x","targets":[
+ {"name":"auditd_exec","platform":"linux","subtools":["goauditd"],"ruleset":"rules_auditd_exec.json","rules":3},
+ {"name":"linux_command","platform":"linux","subtools":["gosyslog","goshell"],"ruleset":"rules_linux_command.json","rules":2},
+ {"name":"linux_empty","platform":"linux","subtools":["gosyslog"],"ruleset":"rules_linux_empty.json","rules":0},
+ {"name":"macos_command","platform":"macos","subtools":["goshell"],"ruleset":"rules_macos_command.json","rules":1}]}`
+	os.WriteFile(filepath.Join(dir, "records.json"), []byte(m), 0o644)
+	return dir
+}
+
+// Records mode: every asset a target's parser wrote records for under the
+// flat <sub-tool>/<asset>.jsonl layout is one item, named after the asset; a
+// collection's tree below the input, the knowledge store and parsers no
+// target reads are not items. A missing manifest, an unknown SOURCE and an
+// operator RULES (raw mode's) are config errors.
+func TestZircoliteRecordsDiscover(t *testing.T) {
+	in := t.TempDir()
+	for _, f := range []string{
+		"goauditd/web01.jsonl", "gosyslog/web01.jsonl", "goshell/mac01.jsonl", "golaunchd/mac01.jsonl",
+		"gowtmp/other01.jsonl",              // no target reads gowtmp
+		"case-b/goauditd/db01.jsonl",        // another collection's tree
+		"knowledge/web01/disk/gohost.jsonl", // the Layer-1 store
+		"goauditd/notes.txt",
+	} {
+		os.MkdirAll(filepath.Join(in, filepath.Dir(f)), 0o755)
+		os.WriteFile(filepath.Join(in, f), []byte("{}\n"), 0o644)
+	}
+	rules := recordsFixture(t)
+	env := map[string]string{"SIGNATURES_ZIRCOLITE_INPUT_DIR": in, "SIGNATURES_ZIRCOLITE_SOURCE": "records",
+		"SIGNATURES_ZIRCOLITE_RECORDS_RULES": rules}
+	items, err := discoverZircolite(cfgFor(t, "SIGNATURES_ZIRCOLITE", env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, it := range items {
+		names = append(names, batchItemName(in, it))
+	}
+	if strings.Join(names, ",") != "mac01,web01" {
+		t.Errorf("items = %v, want mac01,web01", names)
+	}
+	for name, bad := range map[string]map[string]string{
+		"no manifest":   {"SIGNATURES_ZIRCOLITE_RECORDS_RULES": t.TempDir()},
+		"bad source":    {"SIGNATURES_ZIRCOLITE_SOURCE": "both"},
+		"rules in mode": {"SIGNATURES_ZIRCOLITE_RULES": "/rules/zircolite/x.json"},
+	} {
+		e := map[string]string{}
+		for k, v := range env {
+			e[k] = v
+		}
+		for k, v := range bad {
+			e[k] = v
+		}
+		if _, err := discoverZircolite(cfgFor(t, "SIGNATURES_ZIRCOLITE", e)); err == nil {
+			t.Errorf("%s: want a config error", name)
+		}
+	}
+}
+
+// Records mode runs each target of the asset's platform over each of its
+// parsers' records for that asset: --events the parser's folder with
+// --file-pattern <asset>.jsonl, JSON lines, EventTime as the time field and
+// the target's ruleset; a Mac (golaunchd records) gets the macOS targets
+// only, an empty target none; rows carry LogType (the target) and Parser.
+func TestZircoliteRecordsProcess(t *testing.T) {
+	in := t.TempDir()
+	for _, f := range []string{"goauditd/web01.jsonl", "gosyslog/web01.jsonl", "goshell/mac01.jsonl", "golaunchd/mac01.jsonl"} {
+		os.MkdirAll(filepath.Join(in, filepath.Dir(f)), 0o755)
+		os.WriteFile(filepath.Join(in, f), []byte("{}\n"), 0o644)
+	}
+	rules := recordsFixture(t)
+	argvLog := filepath.Join(t.TempDir(), "argv")
+	zircoliteBinary = zircoliteStub(t, argvLog, 0)
+	cfg := cfgFor(t, "SIGNATURES_ZIRCOLITE", map[string]string{"SIGNATURES_ZIRCOLITE_INPUT_DIR": in,
+		"SIGNATURES_ZIRCOLITE_SOURCE": "records", "SIGNATURES_ZIRCOLITE_RECORDS_RULES": rules,
+		"SIGNATURES_ZIRCOLITE_MIN_LEVEL": "medium"})
+	var out bytes.Buffer
+	n, err := processZircolite(cfg, filepath.Join(in, "web01"), t.TempDir(), &out)
+	if err != nil || n != 2 {
+		t.Fatalf("web01 = %d, %v", n, err)
+	}
+	raw, _ := os.ReadFile(argvLog)
+	runs := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	want := []string{
+		"--events " + filepath.Join(in, "goauditd") + " --jsonl --file-pattern web01.jsonl --timefield EventTime --ruleset " + filepath.Join(rules, "rules_auditd_exec.json"),
+		"--events " + filepath.Join(in, "gosyslog") + " --jsonl --file-pattern web01.jsonl --timefield EventTime --ruleset " + filepath.Join(rules, "rules_linux_command.json"),
+	}
+	if len(runs) != len(want) {
+		t.Fatalf("runs = %q", runs)
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(runs[i], w) || !strings.Contains(runs[i], "--timeline-scope detections --nolog -q --min-level medium") {
+			t.Errorf("run %d = %q, want it to start %q", i, runs[i], w)
+		}
+	}
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var row map[string]any
+		json.Unmarshal([]byte(line), &row)
+		got = append(got, fmt.Sprint(row["LogType"], "/", row["Parser"]))
+	}
+	if strings.Join(got, ",") != "auditd_exec/goauditd,linux_command/gosyslog" {
+		t.Errorf("rows = %v", got)
+	}
+	// the Mac: macOS targets only, over its shell history
+	os.Remove(argvLog)
+	out.Reset()
+	if n, err := processZircolite(cfg, filepath.Join(in, "mac01"), t.TempDir(), &out); err != nil || n != 1 {
+		t.Fatalf("mac01 = %d, %v", n, err)
+	}
+	raw, _ = os.ReadFile(argvLog)
+	if !strings.Contains(string(raw), "rules_macos_command.json") || strings.Count(strings.TrimSpace(string(raw)), "\n") != 0 {
+		t.Errorf("mac01 runs = %s", raw)
 	}
 }

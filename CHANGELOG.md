@@ -34,6 +34,29 @@
     image is ~300 MB larger (Zircolite's embedded runtime and DuckDB).
     `zircolite` is a pass-through tool too; it runs from `$TMPDIR`, since it
     writes its log into its working directory.
+  - **Records mode: Sigma over the Go parsers' records.**
+    `SIGNATURES_ZIRCOLITE_SOURCE=records` runs Zircolite over what the Go
+    parsers already emitted (godaemonhunter's flat
+    `<sub-tool>/<asset>.jsonl`), one item per evidence asset, so a host is
+    detected on its raw logs, its parsed records, or both. Signatures
+    parses no log for it: a new build stage fetches SigmaHQ at the commit
+    the bundle's rulesets come from (`SIGMA_COMMIT`) and
+    `signatures/sigma_records.py` (pinned pySigma 2.1.2 and SQLite backend
+    2.3.0, `sigma_records.requirements.txt`) fits the rules onto each record
+    shape's native fields through a processing pipeline, one ruleset per
+    target plus the `records.json` manifest the sub-tool reads:
+    `auditd_exec` (122 `process_creation` rules over `goauditd`'s execve
+    events), `linux_command` (13, over sudo/cron command lines and shell
+    history), `linux_sudo` (1), `linux_keyword_syslog`/`_journal` (26
+    keyword rules, routed to the daemon by the rule's service) and
+    `macos_command` (7, over shell history). A Mac is an asset with
+    `golaunchd` or `gofsevents` records. A rule needing a field the records
+    lack is dropped, never half-matched. Rows carry the target as `LogType`
+    and the sub-tool as `Parser`. `SIGNATURES_ZIRCOLITE_RECORDS_RULES`
+    points at another converted set; the operator `_RULES` stays raw
+    mode's. The coverage notes no longer claim the macOS rules need an
+    EDR: they need process and file-creation records, which wait on Go
+    parsers that emit them for a Mac.
   - **Fix: `hayabusa` on a disk image with no event logs.** A Linux or Mac
     disk image failed its `hayabusa` item ("No .evtx files were found",
     exit 1), so every run over a mixed disk-image tree ended `partial`. An
@@ -43,7 +66,9 @@
     the operator ruleset, `MIN_LEVEL`, the pass-through and the hayabusa
     fix. `test/contract_test.sh` gains a `zircolite` stage over the `.evtx`
     fixture and a new synthetic Linux host (`test/fixtures/linux/`) that
-    must detect in all three families, plus a bad-`MIN_LEVEL` exit 2.
+    must detect in all three families, a records-mode stage over
+    godaemonhunter records for a Linux and a macOS asset
+    (`test/fixtures/records/`), plus a bad-`MIN_LEVEL` exit 2.
   - **`godfir_signatures`**: `zircolite` is a fifth sub-tool (the default
     set is all five), with one run per present host tree (the evtx tree,
     the new `godfir_signatures_linux_dir`, and the disk-image, VM and UAC
@@ -51,8 +76,11 @@
     (the work dir is now required when zircolite is selected).
     `godfir_signatures_zircolite_rules` mounts an operator ruleset under its
     own name at `/rules/zircolite/`; `godfir_signatures_zircolite_min_level`
-    passes `--min-level`. The molecule covers the runs, their work dirs, the
-    rules mount and the level. `images.yml` (both copies) records
+    passes `--min-level`. `godfir_signatures_daemonhunter_dir`
+    (godaemonhunter's output root) adds a `zircolite:daemonhunter` records
+    run into `<out_dir>/zircolite-daemonhunter/` on its own `/work`. The
+    molecule covers the runs, their work dirs, the rules mount, the level
+    and the records run. `images.yml` (both copies) records
     `release: v0.4.0`, adds the `zircolite` alias and drops the digest until
     Build & Push publishes the tag. Collections 0.2.10.
 

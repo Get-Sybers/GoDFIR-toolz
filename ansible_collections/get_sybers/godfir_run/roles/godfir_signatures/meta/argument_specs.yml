@@ -58,6 +58,13 @@ argument_specs:
           UAC collection tree (scan over each collection's [root]/ tree,
           zircolite over its auditd and syslog files; confirmed by gomount
           identify), read-only; empty/absent = skipped.
+      godfir_signatures_daemonhunter_dir:
+        type: str
+        required: false
+        description: >-
+          godaemonhunter's output root (<sub-tool>/<asset>.jsonl): zircolite's
+          records mode runs SigmaHQ, fitted onto the parsers' records, over it
+          into <out_dir>/zircolite-daemonhunter/; read-only; empty/absent = skipped.
       godfir_signatures_lanes:
         type: list
         elements: str

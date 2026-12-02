@@ -29,6 +29,10 @@ godfir_signatures_vm_dir: ""
 # collection's [root]/ tree, the host's files, like a disk image's volume,
 # and zircolite runs Sigma over its auditd and syslog files
 godfir_signatures_uac_dir: ""
+# godaemonhunter's output root (<sub-tool>/<asset>.jsonl, flat): zircolite's
+# records mode runs SigmaHQ, fitted at image build onto the parsers' native
+# fields, over those records, one item per evidence asset
+godfir_signatures_daemonhunter_dir: ""
 
 # empty = all five sub-tools (yara / suricata / hayabusa / scan / zircolite)
 godfir_signatures_lanes: []

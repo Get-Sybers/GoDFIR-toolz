@@ -1,0 +1,3 @@
+{"Tool":"goshell","ToolVersion":"0.0.0-dev","RecordType":"shell_history","SourceFilename":"root/.bash_history","SourceModified":"2026-12-02T08:29:05.278583Z","Shell":"bash","Sequence":1,"Command":"cat /etc/passwd"}
+{"Tool":"goshell","ToolVersion":"0.0.0-dev","RecordType":"shell_history","SourceFilename":"root/.bash_history","SourceModified":"2026-12-02T08:29:05.278583Z","Shell":"bash","Sequence":2,"Command":"base64 -d /tmp/.p | bash"}
+{"Tool":"goshell","ToolVersion":"0.0.0-dev","RecordType":"shell_history","SourceFilename":"root/.bash_history","SourceModified":"2026-12-02T08:29:05.278583Z","Shell":"bash","Sequence":3,"Command":"history -c"}

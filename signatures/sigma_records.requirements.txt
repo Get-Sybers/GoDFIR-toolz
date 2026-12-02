@@ -1,0 +1,10 @@
+# The exact pins for sigma_records.py, the build-time converter that fits
+# SigmaHQ rules onto the Go parsers' records (ansible-standards §2: every
+# pinned version lives in a requirements file). pySigma and its SQLite backend
+# match what Zircolite's own rulesets are built with (rules/release-manifest.json
+# in the pinned Zircolite bundle), so both of the sub-tool's modes convert
+# with the same toolchain. Build stage only: none of this reaches the image.
+pySigma==2.1.2
+pySigma-backend-sqlite==2.3.0
+PyYAML==6.0.4
+pyparsing==3.3.3

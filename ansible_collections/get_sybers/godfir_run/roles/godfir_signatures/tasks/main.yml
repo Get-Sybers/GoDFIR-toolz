@@ -53,6 +53,7 @@
     - {name: disk, path: "{{ godfir_signatures_disk_dir }}"}
     - {name: vm, path: "{{ godfir_signatures_vm_dir }}"}
     - {name: uac, path: "{{ godfir_signatures_uac_dir }}"}
+    - {name: daemonhunter, path: "{{ godfir_signatures_daemonhunter_dir }}"}
   loop_control:
     label: "{{ item.name }}"
   register: godfir_signatures_stats
@@ -190,6 +191,30 @@
   when:
     - "'zircolite' in godfir_signatures_selected"
     - godfir_signatures_present[item.name] | bool
+  tags: [always]
+
+# zircolite's records mode over the Go parsers' output: the same Sigma, fitted
+# at image build onto the records' native fields, over what godaemonhunter
+# already parsed (its own /work, its own output tree: an asset id is not a
+# raw-mode host folder)
+- name: "godfir-signatures | the zircolite records run over godaemonhunter's output"
+  ansible.builtin.set_fact:
+    godfir_signatures_runs: >-
+      {{ godfir_signatures_runs + [{
+           'name': 'zircolite:daemonhunter',
+           'contract': godfir_signatures_contract_resolved,
+           'image': godfir_signatures_image,
+           'subtool': 'zircolite',
+           'env': {'SIGNATURES_ZIRCOLITE_SOURCE': 'records',
+                   'SIGNATURES_ZIRCOLITE_FORCE': godfir_signatures_force,
+                   'SIGNATURES_ZIRCOLITE_MIN_LEVEL': godfir_signatures_zircolite_min_level},
+           'mounts': [{'host': godfir_signatures_daemonhunter_dir, 'path': '/input', 'mode': 'ro'},
+                      {'host': godfir_signatures_out_dir ~ '/zircolite-daemonhunter', 'path': '/output', 'mode': 'rw'},
+                      {'host': godfir_signatures_work_dir ~ '/zircolite-daemonhunter', 'path': '/work', 'mode': 'rw'}],
+         }] }}
+  when:
+    - "'zircolite' in godfir_signatures_selected"
+    - godfir_signatures_present.daemonhunter | bool
   tags: [always]
 
 # the scan streams every disk image of the disk-image and VM trees through

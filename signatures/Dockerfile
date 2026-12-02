@@ -8,6 +8,10 @@
 ARG BASE=debian:trixie-slim
 ARG HAYABUSA_VERSION=4.1.0
 ARG ZIRCOLITE_VERSION=4.10.2
+# SigmaHQ at the revision the pinned Zircolite's own rulesets were converted
+# from (its rules/release-manifest.json), so raw and records mode run one
+# rules revision; the git commit id content-addresses the whole tree
+ARG SIGMA_COMMIT=5fe667d1135e87fd0172173004ef7de4199927e4
 ARG GO_IMAGE=golang:1.27-trixie
 ARG TOOL_VERSION=0.5.0
 ARG GOMOUNT_VERSION=0.4.0
@@ -47,6 +51,29 @@ COPY signatures/*.go signatures/contract.yml ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${TOOL_VERSION}" -o /out/signatures-entry .
 # build-stage sanity gate
 RUN /out/signatures-entry --version
+
+# SigmaHQ fitted onto the Go parsers' records (the zircolite sub-tool's
+# records mode): sigma_records.py converts the pinned tree with pySigma's
+# SQLite backend into one Zircolite ruleset per record shape plus the
+# records.json manifest the sub-tool reads. Build stage only: pySigma, git
+# and the rule tree never reach the image, only the rulesets and the licence.
+FROM ${BASE} AS sigma-records
+ARG SIGMA_COMMIT
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends python3 python3-venv git ca-certificates; \
+    rm -rf /var/lib/apt/lists/*
+COPY signatures/sigma_records.py signatures/sigma_records.requirements.txt /src/
+RUN set -eux; \
+    git init -q /src/sigma; \
+    git -C /src/sigma fetch -q --depth 1 https://github.com/SigmaHQ/sigma.git "${SIGMA_COMMIT}"; \
+    git -C /src/sigma -c advice.detachedHead=false checkout -q FETCH_HEAD; \
+    test "$(git -C /src/sigma rev-parse HEAD)" = "${SIGMA_COMMIT}"; \
+    python3 -m venv /venv; \
+    /venv/bin/pip install --no-cache-dir -r /src/sigma_records.requirements.txt; \
+    /venv/bin/python /src/sigma_records.py --sigma-dir /src/sigma --out-dir /out/records --revision "${SIGMA_COMMIT}"; \
+    cp /src/sigma/LICENSE /out/records/LICENSE.SigmaHQ; \
+    test -s /out/records/records.json
 
 FROM ${BASE} AS hardened
 ARG DFIR_UID=2000
@@ -111,6 +138,8 @@ RUN set -eux; \
     test -s /opt/dxdfir/zircolite/rules/rules_windows_merged.json; \
     test -s /opt/dxdfir/zircolite/rules/rules_linux.json; \
     rm -rf /tmp/.cache
+# records mode's rulesets (SigmaHQ fitted onto the Go parsers' records)
+COPY --from=sigma-records /out/records /opt/dxdfir/zircolite/records
 COPY signatures/scan-list.sh /opt/dxdfir/scan-list.sh
 COPY signatures/contract.yml /opt/dxdfir/contract.yml
 # bake the pinned DetectRaptor YARA ruleset (download, per-asset sha256, dedup-merge) at build time
@@ -158,9 +187,10 @@ ARG DFIR_GID=2000
 ARG TOOL_VERSION
 ARG GODFIR_REVISION
 ARG GODFIR_RELEASE
-# re-declared so the com.get-sybers.hayabusa.version / .zircolite.version labels carry them
+# re-declared so the com.get-sybers.hayabusa.version / .zircolite.version / .sigma.revision labels carry them
 ARG HAYABUSA_VERSION
 ARG ZIRCOLITE_VERSION
+ARG SIGMA_COMMIT
 USER ${DFIR_UID}:${DFIR_GID}
 ENTRYPOINT ["/usr/local/bin/signatures-entry"]
 LABEL org.opencontainers.image.title="get-sybers/signatures" \
@@ -174,4 +204,5 @@ LABEL org.opencontainers.image.title="get-sybers/signatures" \
       com.get-sybers.contract="1" \
       com.get-sybers.godfir-release="${GODFIR_RELEASE}" \
       com.get-sybers.hayabusa.version="${HAYABUSA_VERSION}" \
-      com.get-sybers.zircolite.version="${ZIRCOLITE_VERSION}"
+      com.get-sybers.zircolite.version="${ZIRCOLITE_VERSION}" \
+      com.get-sybers.sigma.revision="${SIGMA_COMMIT}"

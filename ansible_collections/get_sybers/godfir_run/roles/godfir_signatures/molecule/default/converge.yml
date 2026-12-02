@@ -10,6 +10,7 @@
     m_evtx: /tmp/godfir_signatures_molecule/winevt
     m_linux: /tmp/godfir_signatures_molecule/linux
     m_zrules: /tmp/godfir_signatures_molecule/zrules/operator.yml
+    m_gdh: /tmp/godfir_signatures_molecule/daemonhunter
   tasks:
     - name: "converge | the files evidence tree exists"
       ansible.builtin.file:
@@ -70,7 +71,7 @@
         path: "{{ item }}"
         state: directory
         mode: "0755"
-      loop: ["{{ m_evtx }}", "{{ m_linux }}", "{{ m_zrules | dirname }}"]
+      loop: ["{{ m_evtx }}", "{{ m_linux }}", "{{ m_zrules | dirname }}", "{{ m_gdh }}"]
 
     - name: "converge | the operator Sigma rule exists"
       ansible.builtin.copy:
@@ -87,6 +88,7 @@
         godfir_signatures_linux_dir: "{{ m_linux }}"
         godfir_signatures_disk_dir: /tmp/godfir_signatures_molecule/absent
         godfir_signatures_uac_dir: "{{ m_uac }}"
+        godfir_signatures_daemonhunter_dir: "{{ m_gdh }}"
         godfir_signatures_out_dir: "{{ m_out }}"
         godfir_signatures_work_dir: "{{ m_work }}"
         godfir_signatures_lanes: [zircolite]
@@ -102,8 +104,8 @@
         z_runs: "{{ godfir_run_runs_built | selectattr('name', 'match', '^zircolite:') | list }}"
       ansible.builtin.assert:
         that:
-          - godfir_run_runs_built | length == 3
-          - z_runs | map(attribute='name') | list == ['zircolite:evtx', 'zircolite:linux', 'zircolite:uac']
+          - godfir_run_runs_built | length == 4
+          - z_runs | map(attribute='name') | list == ['zircolite:evtx', 'zircolite:linux', 'zircolite:uac', 'zircolite:daemonhunter']
           - z_runs | map(attribute='argv') | map('last') | unique | list == ['zircolite']
           - z_runs[0].argv | select('search', m_evtx ~ ':/input:ro') | list | length == 1
           - z_runs[1].argv | select('search', m_linux ~ ':/input:ro') | list | length == 1
@@ -116,4 +118,18 @@
           - z_runs[1].argv | select('equalto', 'SIGNATURES_ZIRCOLITE_RULES=/rules/zircolite/operator.yml') | list | length == 1
           - z_runs[1].argv | select('equalto', 'SIGNATURES_ZIRCOLITE_MIN_LEVEL=medium') | list | length == 1
         fail_msg: "built signatures argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
+        quiet: true
+
+    # records mode: godaemonhunter's output, SOURCE=records, its own output and work trees
+    - name: "converge | the records run reads godaemonhunter's output into its own tree"
+      vars:
+        z_rec: "{{ godfir_run_runs_built | selectattr('name', 'equalto', 'zircolite:daemonhunter') | first }}"
+      ansible.builtin.assert:
+        that:
+          - z_rec.argv | select('equalto', 'SIGNATURES_ZIRCOLITE_SOURCE=records') | list | length == 1
+          - z_rec.argv | select('search', m_gdh ~ ':/input:ro') | list | length == 1
+          - z_rec.argv | select('search', m_out ~ '/zircolite-daemonhunter:/output:rw') | list | length == 1
+          - z_rec.argv | select('search', m_work ~ '/zircolite-daemonhunter:/work:rw') | list | length == 1
+          - z_rec.argv | select('search', 'SIGNATURES_ZIRCOLITE_RULES=') | list | length == 0
+        fail_msg: "built records argv: {{ z_rec.argv }}"
         quiet: true

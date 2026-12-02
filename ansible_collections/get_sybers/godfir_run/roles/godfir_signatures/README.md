@@ -29,6 +29,12 @@ empty or absent on disk is skipped.
   operator ruleset (a Zircolite JSON ruleset, or a Sigma YAML rule or
   directory) used for every family; `godfir_signatures_zircolite_min_level`
   drops rules below a level.
+  With `godfir_signatures_daemonhunter_dir` (godaemonhunter's output root) a
+  `zircolite:daemonhunter` run adds **records mode**: the same Sigma, fitted
+  at image build onto the Go parsers' native fields, over the records
+  godaemonhunter already wrote, one item per evidence asset, into
+  `zircolite-daemonhunter/<asset>/zircolite.jsonl`. A host is detected on its
+  raw logs, its parsed records, or both.
 
 Exits 1/3 are tolerated (`godfir_run_require_no_failures: false`; gate on output).
 The lane takes the evidence-tree paths and the output/scratch roots as inputs —
