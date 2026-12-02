@@ -6,6 +6,7 @@ images:
   # ---- pipeline images (repo-root context)
   - name: signatures
     release: v0.3.0
+    digest: sha256:93e2138ed739fd9c6abe2c12d2fa4a05fe0980d11265b95d6652ea6d406119b4
     aliases: [yara, suricata, hayabusa]
   - name: byakugan
     release: v0.2.6
@@ -24,6 +25,7 @@ images:
     aliases: [memory]
   - name: plaso
     release: v0.3.0
+    digest: sha256:3196b67714fe2ec67360858876a7ab0febf2c87c23fc370dd35208f21e4dc9ff
     aliases: [log2timeline, psort]
 
   # ---- the Windows Go parsers: one image (FROM scratch; gowindowlicker and
