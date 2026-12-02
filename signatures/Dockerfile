@@ -1,18 +1,20 @@
 # syntax=docker/dockerfile:1
 # get-sybers/signatures — the whole detection lane in one hardened image (YARA +
-# Suricata + Hayabusa + the gomount→goyara NTFS scan pipe) behind the static
-# signatures-entry dispatcher. Shape B; declared deviations shell=true,
-# static_binary=false; no python at runtime. Semantics, env blocks and run
-# docs: README.md.
+# Suricata + Hayabusa + Zircolite + the gomount→goyara scan pipe) behind the
+# static signatures-entry dispatcher. Shape B; declared deviations shell=true,
+# static_binary=false; no python interpreter at runtime (Zircolite's bundle
+# carries an embedded runtime that runs only Zircolite). Semantics, env
+# blocks and run docs: README.md.
 ARG BASE=debian:trixie-slim
 ARG HAYABUSA_VERSION=4.1.0
+ARG ZIRCOLITE_VERSION=4.10.2
 ARG GO_IMAGE=golang:1.27-trixie
-ARG TOOL_VERSION=0.4.0
+ARG TOOL_VERSION=0.5.0
 ARG GOMOUNT_VERSION=0.4.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.3.0
+ARG GODFIR_RELEASE=v0.4.0
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount); CGO-free (the stream verb links nothing;
@@ -76,6 +78,39 @@ RUN set -eux; \
     # and the dfir-timeline command signatures-entry drives exists (hayabusa 4 renamed it)
     /opt/dxdfir/hayabusa/hayabusa help | head -n 1 | cut -d' ' -f1-2 | grep -Fqx "Hayabusa v${HAYABUSA_VERSION}"; \
     /opt/dxdfir/hayabusa/hayabusa dfir-timeline --help >/dev/null
+# pinned Zircolite, the standalone release bundle (its own Python runtime,
+# dependencies and Sigma rulesets; LGPL-3.0-or-later, rules under their own
+# licences in rules/licenses/), downloaded + sha256-verified against the
+# release's SHA256SUMS. The signatures-entry `zircolite` sub-tool drives it.
+ARG ZIRCOLITE_VERSION
+ARG ZC_SHA_amd64=21c5a634672a47bcb6ceb81d94d1e67e3c51f09874bc3527da34e3746aa1b2fc
+ARG ZC_SHA_arm64=8f37b5f50f9bc614f3aff915a794a84e966562b8d8785c4006ba6cde03e80b6a
+RUN set -eux; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) zcarch=linux-x64;   zcsha="${ZC_SHA_amd64}" ;; \
+      arm64) zcarch=linux-arm64; zcsha="${ZC_SHA_arm64}" ;; \
+      *) echo "unsupported TARGETARCH '${TARGETARCH}'" >&2; exit 1 ;; \
+    esac; \
+    zip="Zircolite-${ZIRCOLITE_VERSION}-${zcarch}.zip"; \
+    curl -fsSL "https://github.com/wagga40/Zircolite/releases/download/v${ZIRCOLITE_VERSION}/${zip}" -o /tmp/zc.zip; \
+    printf '%s  /tmp/zc.zip\n' "${zcsha}" | sha256sum -c -; \
+    unzip -q /tmp/zc.zip -d /opt/dxdfir; \
+    mv "/opt/dxdfir/Zircolite-${ZIRCOLITE_VERSION}-${zcarch}" /opt/dxdfir/zircolite; \
+    # the manual and its pictures are not runtime; LICENSE, THIRD_PARTY_LICENSES and rules/licenses stay
+    rm -rf /opt/dxdfir/zircolite/docs /opt/dxdfir/zircolite/pics /tmp/zc.zip; \
+    # the bundle carries its rulesets and GUI twice (rules/ + _internal/rules,
+    # gui/ + _internal/gui, ~65 MB); the sub-tool reads rules/, so the
+    # _internal copies go, and only while they are byte-identical
+    diff -rq /opt/dxdfir/zircolite/rules /opt/dxdfir/zircolite/_internal/rules; \
+    diff -rq /opt/dxdfir/zircolite/gui /opt/dxdfir/zircolite/_internal/gui; \
+    rm -rf /opt/dxdfir/zircolite/_internal/rules /opt/dxdfir/zircolite/_internal/gui; \
+    # unzip keeps the archive's uid/gid: root owns the bundle like the rest of /opt/dxdfir
+    chown -R 0:0 /opt/dxdfir/zircolite; \
+    # sanity gate: exactly the pinned version, and the two rulesets the sub-tool defaults to
+    HOME=/tmp /opt/dxdfir/zircolite/Zircolite --version 2>&1 | grep -Fq "${ZIRCOLITE_VERSION}"; \
+    test -s /opt/dxdfir/zircolite/rules/rules_windows_merged.json; \
+    test -s /opt/dxdfir/zircolite/rules/rules_linux.json; \
+    rm -rf /tmp/.cache
 COPY signatures/scan-list.sh /opt/dxdfir/scan-list.sh
 COPY signatures/contract.yml /opt/dxdfir/contract.yml
 # bake the pinned DetectRaptor YARA ruleset (download, per-asset sha256, dedup-merge) at build time
@@ -94,7 +129,7 @@ COPY hardening/harden.yml hardening/requirements.txt /tmp/hardening/
 RUN set -eux; \
     chmod 0755 /opt/dxdfir/scan-list.sh; \
     chmod 0644 /opt/dxdfir/contract.yml; \
-    chmod -R a+rX /opt/dxdfir/yara-rules /opt/dxdfir/suricata-rules /opt/dxdfir/hayabusa; \
+    chmod -R a+rX /opt/dxdfir/yara-rules /opt/dxdfir/suricata-rules /opt/dxdfir/hayabusa /opt/dxdfir/zircolite; \
     # the hardening controller, pinned by hardening/requirements.txt, installed
     # into a throwaway dir the last line removes with the rest of python
     pip3 install --no-cache-dir --break-system-packages --target /tmp/ansible \
@@ -123,18 +158,20 @@ ARG DFIR_GID=2000
 ARG TOOL_VERSION
 ARG GODFIR_REVISION
 ARG GODFIR_RELEASE
-# re-declared so the com.get-sybers.hayabusa.version label carries it
+# re-declared so the com.get-sybers.hayabusa.version / .zircolite.version labels carry them
 ARG HAYABUSA_VERSION
+ARG ZIRCOLITE_VERSION
 USER ${DFIR_UID}:${DFIR_GID}
 ENTRYPOINT ["/usr/local/bin/signatures-entry"]
 LABEL org.opencontainers.image.title="get-sybers/signatures" \
-      org.opencontainers.image.description="The detection lane in one hardened image (YARA + Suricata + Hayabusa + the gomount->goyara userspace NTFS scan pipe) behind a static Go dispatcher: signatures-entry yara|suricata|hayabusa|scan self-orchestrates that sub-tool from its env block, one output folder per item, one JSON summary line. uid0 renamed+locked, no ansible/apt/pip/sudo/setuid, no python, runs as uid 2000; sh kept (declared) for the legacy per-file YARA loop." \
+      org.opencontainers.image.description="The detection lane in one hardened image (YARA + Suricata + Hayabusa + Zircolite + the gomount->goyara scan pipe) behind a static Go dispatcher: signatures-entry yara|suricata|hayabusa|scan|zircolite self-orchestrates that sub-tool from its env block, one output folder per item, one JSON summary line. uid0 renamed+locked, no ansible/apt/pip/sudo/setuid, no python, runs as uid 2000; sh kept (declared) for the legacy per-file YARA loop." \
       org.opencontainers.image.source="https://github.com/Get-Sybers/GoDFIR-toolz" \
-      org.opencontainers.image.licenses="MIT AND GPL-2.0-only AND GPL-3.0-only AND BSD-3-Clause" \
+      org.opencontainers.image.licenses="MIT AND GPL-2.0-only AND GPL-3.0-only AND BSD-3-Clause AND LGPL-3.0-or-later AND DRL-1.1" \
       org.opencontainers.image.version="${TOOL_VERSION}" \
       org.opencontainers.image.revision="${GODFIR_REVISION}" \
       com.get-sybers.tool="signatures" \
       com.get-sybers.hardened="true" \
       com.get-sybers.contract="1" \
       com.get-sybers.godfir-release="${GODFIR_RELEASE}" \
-      com.get-sybers.hayabusa.version="${HAYABUSA_VERSION}"
+      com.get-sybers.hayabusa.version="${HAYABUSA_VERSION}" \
+      com.get-sybers.zircolite.version="${ZIRCOLITE_VERSION}"

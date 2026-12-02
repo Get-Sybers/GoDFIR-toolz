@@ -3,15 +3,16 @@ tool: signatures
 image: get-sybers/signatures:latest
 entrypoint: multi-tool
 description: >
-  The detection lane in one image — YARA, Suricata, Hayabusa and the
-  gomount→goyara userspace NTFS scan pipe — fronted by signatures-entry, a
+  The detection lane in one image — YARA, Suricata, Hayabusa, Zircolite and
+  the gomount→goyara userspace scan pipe — fronted by signatures-entry, a
   static Go dispatcher: `signatures-entry <sub-tool>` self-orchestrates that
   sub-tool from its own env block, one output folder per item, one JSON
   summary line per run.
-subtools: [yara, suricata, hayabusa, scan]
+subtools: [yara, suricata, hayabusa, scan, zircolite]
 components:
   goyara: built inside this image from ./goyara (libyara via cgo); no image of its own
-  gomount: the static binary built from ../gomount, used by the scan sub-tool
+  gomount: the static binary built from ../gomount, used by the scan sub-tool (and by hayabusa and zircolite to pull an image's logs)
+  zircolite: the pinned Zircolite release bundle (github.com/wagga40/Zircolite, LGPL-3.0-or-later; its own Python runtime, dependencies and Sigma rulesets, each ruleset under its source's licence in rules/licenses/) at /opt/dxdfir/zircolite
 
 # Every sub-tool reads the reserved variables under its own prefix
 # (SIGNATURES_<SUBTOOL>_INPUT_DIR / _OUT_DIR / _WORK_DIR / _FORCE / _FORMAT /
@@ -37,7 +38,7 @@ env:
   SIGNATURES_SURICATA_ARGS:      {required: false, default: "",      desc: 'extra suricata argv, space-separated'}
   SIGNATURES_SURICATA_LOG_LEVEL: {required: false, default: info,    desc: 'error|warn|info|debug, stderr only'}
   # --- hayabusa: sigma over .evtx trees ------------------------------------------------
-  SIGNATURES_HAYABUSA_INPUT_DIR: {required: false, default: /input,  desc: 'read-only; every immediate subdirectory holding .evtx files is an item (the root itself when it holds .evtx directly), and so is every disk image directly under it (E01/Ex01, raw, VMDK, VHDX, VHD, QCOW2, VDI, DMG (.dmg), sparseimage (.sparseimage)): the baked gomount pulls its event logs (the winevt set) into WORK_DIR while hayabusa runs, nothing is exported'}
+  SIGNATURES_HAYABUSA_INPUT_DIR: {required: false, default: /input,  desc: 'read-only; every immediate subdirectory holding .evtx files is an item (the root itself when it holds .evtx directly), and so is every disk image directly under it (E01/Ex01, raw, VMDK, VHDX, VHD, QCOW2, VDI, DMG (.dmg), sparseimage (.sparseimage)): the baked gomount pulls its event logs (the winevt set) into WORK_DIR while hayabusa runs, nothing is exported; an image with no .evtx (a Linux or Mac disk) is an empty timeline, not a failure'}
   SIGNATURES_HAYABUSA_OUT_DIR:   {required: false, default: /output, desc: 'output root, one folder per item holding timeline.jsonl + hayabusa.jsonl'}
   SIGNATURES_HAYABUSA_WORK_DIR:  {required: false, default: /work,   desc: 'scratch (writable tmpfs); a disk image''s event logs are pulled here while hayabusa runs, so bind a disk-backed dir for large images'}
   SIGNATURES_HAYABUSA_FORCE:     {required: false, default: "0", type: bool, desc: '1/true/yes/on reruns items that already have output'}
@@ -58,6 +59,19 @@ env:
   SIGNATURES_SCAN_MAX_BYTES: {required: false, default: "33554432", desc: 'goyara per-file scan cap in bytes'}
   SIGNATURES_SCAN_ARGS:      {required: false, default: "",      desc: 'extra goyara argv, space-separated'}
   SIGNATURES_SCAN_LOG_LEVEL: {required: false, default: info,    desc: 'error|warn|info|debug, stderr only'}
+
+  # --- zircolite: Sigma rules (Zircolite) over Windows, auditd and Sysmon-for-Linux logs ---
+  SIGNATURES_ZIRCOLITE_INPUT_DIR:  {required: false, default: /input,  desc: 'read-only; every immediate subdirectory holding a log Zircolite reads is an item (a host: Windows .evtx; Linux auditd audit.log*; Sysmon for Linux in syslog*/messages*; a Linux root tree is read under its var/log), the root itself when it holds one directly, and so is every disk image and every UAC collection (gomount identify confirms it) directly under it: the baked gomount pulls the Windows event logs and the Linux audit and syslog files into WORK_DIR while Zircolite runs, nothing is exported'}
+  SIGNATURES_ZIRCOLITE_OUT_DIR:    {required: false, default: /output, desc: 'output root, one folder per item holding zircolite.jsonl'}
+  SIGNATURES_ZIRCOLITE_WORK_DIR:   {required: false, default: /work,   desc: 'scratch (writable tmpfs); an image''s logs are pulled here, a gzip''d UAC collection is spooled here, and Zircolite keeps its rule-analysis cache and temporary files here, so bind a disk-backed dir for large images'}
+  SIGNATURES_ZIRCOLITE_FORCE:      {required: false, default: "0", type: bool, desc: '1/true/yes/on reruns items that already have output'}
+  SIGNATURES_ZIRCOLITE_FORMAT:     {required: false, default: json,    desc: 'record format; json (JSONL) is the only format'}
+  SIGNATURES_ZIRCOLITE_WINDOWS_RULESET: {required: false, default: /opt/dxdfir/zircolite/rules/rules_windows_merged.json, desc: 'ruleset for .evtx (Zircolite''s default: Sysmon and the generic Windows channels, SigmaHQ); any rules_*_windows_*.json the bundle ships, or a mounted one'}
+  SIGNATURES_ZIRCOLITE_LINUX_RULESET:   {required: false, default: /opt/dxdfir/zircolite/rules/rules_linux.json, desc: 'ruleset for auditd and Sysmon for Linux (SigmaHQ); any rules_*_linux.json the bundle ships, or a mounted one'}
+  SIGNATURES_ZIRCOLITE_RULES:      {required: false, default: "",      desc: 'a mounted operator ruleset — a Zircolite JSON ruleset, or a Sigma YAML rule or directory Zircolite converts — used for every log family instead of the two above'}
+  SIGNATURES_ZIRCOLITE_MIN_LEVEL:  {required: false, default: "",      desc: 'load only the rules at this level and above (Zircolite --min-level): informational|low|medium|high|critical; empty = every level'}
+  SIGNATURES_ZIRCOLITE_ARGS:       {required: false, default: "",      desc: 'extra Zircolite argv, space-separated'}
+  SIGNATURES_ZIRCOLITE_LOG_LEVEL:  {required: false, default: info,    desc: 'error|warn|info|debug, stderr only'}
 
 mounts:
   - {name: input,  path: /input,  mode: ro, env: SIGNATURES_<SUBTOOL>_INPUT_DIR, required: true}
@@ -81,13 +95,18 @@ outputs:
     layout: "<OUT_DIR>/<item>/timeline.jsonl + hayabusa.jsonl (the index); records = detections"
   scan:
     layout: "<OUT_DIR>/<item>/scan.jsonl — goyara's hit records {tool, source, rule, namespace, target, tags, strings}; records = hits"
+  zircolite:
+    layout: "<OUT_DIR>/<item>/zircolite.jsonl — one record per detection: Zircolite's detections-scope timeline row (Timestamp, Computer, Channel, EventID, RecordID, Level, RuleTitle, Details, ExtraFields, RuleID, Tactics, Techniques, SourceFile) plus LogType (evtx|auditd|sysmon_linux); records = detections. An auditd row's Computer is Zircolite's placeholder (auditd records carry no host name)"
   item_naming: "<item> is the input path relative to INPUT_DIR with path separators and whitespace folded to _"
 
 hardening:
   declared: {shell: true, python: false, static_binary: false}
-  justification: "sh/dash stay for the legacy per-file YARA scan loop (/opt/dxdfir/scan-list.sh) and the pass-through; glibc stays for yara, suricata, hayabusa and libyara (goyara)"
+  justification: "sh/dash stay for the legacy per-file YARA scan loop (/opt/dxdfir/scan-list.sh) and the pass-through; glibc stays for yara, suricata, hayabusa, libyara (goyara) and Zircolite. python=false holds for the image: no python interpreter is installed (system python is removed after the build). Zircolite ships as a self-contained release bundle whose embedded runtime (/opt/dxdfir/zircolite/_internal) only runs Zircolite itself"
 
 argv_passthrough: >
   Debug only, never used by DX_DFIR: `<tool> <args…>` execs yara, suricata,
-  hayabusa (the baked /opt/dxdfir/hayabusa/hayabusa, by either name), gomount,
+  hayabusa (the baked /opt/dxdfir/hayabusa/hayabusa, by either name), zircolite
+  (the baked /opt/dxdfir/zircolite/Zircolite, by either name), gomount,
   goyara, /opt/dxdfir/scan-list.sh or sh verbatim, with that tool's exit code.
+  Zircolite runs from the temp dir ($TMPDIR, else /tmp: it writes its log
+  there, the rootfs being read-only), with ZIRCOLITE_CACHE_DIR there unless set.

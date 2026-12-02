@@ -27,6 +27,12 @@
 //	          its event logs (the winevt set) into WORK_DIR, hayabusa runs over
 //	          that, the scratch goes; `hayabusa dfir-timeline --directory <item>
 //	          --output … --output-type jsonl`; records = detections
+//	zircolite one item per host: every immediate subdirectory holding a log
+//	          Zircolite reads (Windows .evtx; Linux auditd audit.log*, Sysmon
+//	          for Linux in syslog*/messages*), every disk image and every UAC
+//	          collection directly under INPUT_DIR (gomount pulls those logs into
+//	          WORK_DIR); Zircolite runs each log family present with its Sigma
+//	          ruleset (Windows or Linux); records = detections
 //	scan      one item per disk image, and per UAC collection (the tar.gz/tar/zip
 //	          the Unix-like Artifacts Collector writes) that `gomount identify`
 //	          confirms by content; `gomount stream <item> | goyara --rules
@@ -60,18 +66,28 @@ var (
 	hayabusaHome   = "/opt/dxdfir/hayabusa"
 	gomountBinary  = "gomount"
 	goyaraBinary   = "goyara"
+	// the baked Zircolite release: a self-contained bundle (its own Python
+	// runtime, dependencies and rulesets) under /opt/dxdfir/zircolite
+	zircoliteHome   = "/opt/dxdfir/zircolite"
+	zircoliteBinary = "/opt/dxdfir/zircolite/Zircolite"
 )
 
 const (
 	defaultYaraRules     = "/opt/dxdfir/yara-rules/detectraptor/detectraptor.yar"
 	defaultSuricataRules = "/opt/dxdfir/suricata-rules/suricata.rules"
 	defaultHayabusaRules = "/opt/dxdfir/hayabusa/rules"
+	// Zircolite's own rulesets, Sigma rules already converted to SQL: the
+	// Windows one covers Sysmon and the generic channels (Zircolite's default),
+	// the Linux one auditd and Sysmon for Linux
+	defaultZircoliteWindowsRules = "/opt/dxdfir/zircolite/rules/rules_windows_merged.json"
+	defaultZircoliteLinuxRules   = "/opt/dxdfir/zircolite/rules/rules_linux.json"
 )
 
 // passthrough is the allow-list of argv[0] values the pass-through mode execs.
 var passthrough = map[string]bool{
 	"yara": true, "suricata": true, "hayabusa": true, hayabusaBinary: true,
 	"gomount": true, "goyara": true, "/opt/dxdfir/scan-list.sh": true, "sh": true, "/bin/sh": true,
+	"zircolite": true, zircoliteBinary: true,
 }
 
 // subtools maps a sub-tool name to its batch binding.
@@ -81,6 +97,8 @@ var subtools = map[string]batchTool{
 		dropExts: map[string]bool{".pcap": true, ".pcapng": true, ".cap": true}},
 	"hayabusa": {name: "signatures", subtool: "hayabusa", prefix: "SIGNATURES_HAYABUSA", formats: []string{"json"}, discover: discoverHayabusa, process: processHayabusa},
 	"scan":     {name: "signatures", subtool: "scan", prefix: "SIGNATURES_SCAN", formats: []string{"json"}, discover: discoverScan, process: processScan},
+	"zircolite": {name: "signatures", subtool: "zircolite", prefix: "SIGNATURES_ZIRCOLITE", formats: []string{"json"},
+		discover: discoverZircolite, process: processZircolite},
 }
 
 // ---- shared helpers ------------------------------------------------------------
@@ -316,6 +334,38 @@ func processSuricata(cfg *batchConfig, item, itemDir string, w io.Writer) (int, 
 	return n, json.NewEncoder(w).Encode(suricataIndex{Eve: "eve.json", Records: n})
 }
 
+// ---- staging an image's logs ---------------------------------------------------------
+
+// stageImage pulls what the selectors name (gomount materialise --set/--select)
+// out of one disk image or UAC collection into a scratch tree under the work
+// dir, and returns it with the cleanup that removes it. gomount's exit 1
+// (nothing on the volume matched) is an empty tree, not an error. The pull
+// runs with TMPDIR on the work dir: a gzip'd collection is spooled there.
+func stageImage(cfg *batchConfig, item string, selectors ...string) (string, func(), error) {
+	scratch := filepath.Join(cfg.WorkDir, filepath.Base(item))
+	if err := os.RemoveAll(scratch); err != nil {
+		return "", nil, fmt.Errorf("clear scratch %s: %w", scratch, err)
+	}
+	if err := os.MkdirAll(scratch, 0o755); err != nil {
+		return "", nil, fmt.Errorf("scratch under %s: %w", cfg.WorkDir, err)
+	}
+	cleanup := func() { os.RemoveAll(scratch) }
+	args := append(append([]string{"materialise", "--out", scratch}, selectors...), item)
+	cfg.logf(logDebug, "exec %s %s", gomountBinary, strings.Join(args, " "))
+	pull := exec.Command(gomountBinary, args...)
+	pull.Env = gomountEnv(cfg)
+	pull.Stderr = os.Stderr
+	pull.Stdout = nil // gomount's summary line is not ours to print
+	if err := pull.Run(); err != nil {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) || ee.ExitCode() != 1 { // 1: nothing on the volume matched
+			cleanup()
+			return "", nil, fmt.Errorf("gomount materialise %s: %w", filepath.Base(item), err)
+		}
+	}
+	return scratch, cleanup, nil
+}
+
 // ---- hayabusa ----------------------------------------------------------------------
 
 // dirHasEvtx reports whether dir holds an .evtx anywhere below it.
@@ -380,28 +430,24 @@ func processHayabusa(cfg *batchConfig, item, itemDir string, w io.Writer) (int, 
 	// a disk image: its event logs come off the OS volume into scratch first,
 	// the scratch tree is the directory hayabusa reads, and it goes after
 	if st, err := os.Stat(item); err == nil && st.Mode().IsRegular() && isImageItem(item) {
-		scratch := filepath.Join(cfg.WorkDir, filepath.Base(item))
-		if err := os.RemoveAll(scratch); err != nil {
-			return 0, fmt.Errorf("clear scratch %s: %w", scratch, err)
+		scratch, cleanup, err := stageImage(cfg, item, "--set", "winevt")
+		if err != nil {
+			return 0, err
 		}
-		if err := os.MkdirAll(scratch, 0o755); err != nil {
-			return 0, fmt.Errorf("scratch under %s: %w", cfg.WorkDir, err)
-		}
-		defer os.RemoveAll(scratch)
-		cfg.logf(logDebug, "exec %s materialise --out %s --set winevt %s", gomountBinary, scratch, item)
-		pull := exec.Command(gomountBinary, "materialise", "--out", scratch, "--set", "winevt", item)
-		pull.Stderr = os.Stderr
-		pull.Stdout = nil // gomount's summary line is not ours to print
-		if err := pull.Run(); err != nil {
-			var ee *exec.ExitError
-			if !errors.As(err, &ee) || ee.ExitCode() != 1 { // 1: no event log on the volume
-				return 0, fmt.Errorf("gomount materialise %s: %w", filepath.Base(item), err)
-			}
-		}
+		defer cleanup()
 		item = scratch
 	}
 	out := filepath.Join(itemDir, "timeline.jsonl")
 	os.Remove(out)
+	// an image with no Windows event logs (a Linux or Mac disk) is an empty
+	// result, not a failure: hayabusa itself exits 1 on a tree with no .evtx
+	if !dirHasEvtx(item) {
+		cfg.logf(logInfo, "%s: no .evtx on the image", item)
+		if f, err := os.Create(out); err == nil {
+			f.Close()
+		}
+		return 0, json.NewEncoder(w).Encode(hayabusaIndex{Timeline: "timeline.jsonl", Records: 0})
+	}
 	args := []string{"dfir-timeline", "--directory", item, "--output", out, "--output-type", "jsonl",
 		"--profile", cfg.env("PROFILE", "verbose"), "--no-wizard", "--utc", "--quiet", "--quiet-errors",
 		"--rules", cfg.env("RULES", defaultHayabusaRules)}
@@ -421,6 +467,258 @@ func processHayabusa(cfg *batchConfig, item, itemDir string, w io.Writer) (int, 
 	}
 	n := countLines(out)
 	return n, json.NewEncoder(w).Encode(hayabusaIndex{Timeline: "timeline.jsonl", Records: n})
+}
+
+// ---- zircolite (Sigma rules over Windows, auditd and Sysmon-for-Linux logs) ------------
+
+// zircoliteSource is one log family Zircolite reads off a host: the files
+// that hold it (basename globs, at any depth), the input flags Zircolite
+// takes for it, and the ruleset it runs.
+type zircoliteSource struct {
+	name     string   // the LogType each record carries: evtx | auditd | sysmon_linux
+	globs    []string // basename globs; one Zircolite run per glob present
+	flags    []string // Zircolite's input-format flags
+	rulesEnv string   // the SIGNATURES_ZIRCOLITE_* variable naming its ruleset
+	rules    string   // the baked default ruleset
+}
+
+var zircoliteSources = []zircoliteSource{
+	// EVTX: Zircolite's own discovery (case-insensitive .evtx, compressed too)
+	{name: "evtx", globs: []string{"*.evtx"}, rulesEnv: "WINDOWS_RULESET", rules: defaultZircoliteWindowsRules},
+	// auditd: audit.log and its rotations (audit.log.1 …); its time field is `timestamp`
+	{name: "auditd", globs: []string{"audit.log*"}, flags: []string{"--auditd-input", "--timefield", "timestamp"},
+		rulesEnv: "LINUX_RULESET", rules: defaultZircoliteLinuxRules},
+	// Sysmon for Linux writes to syslog (Debian family) or messages (RHEL
+	// family); Zircolite reads its <Event> lines and skips every other daemon's
+	{name: "sysmon_linux", globs: []string{"syslog*", "messages*"}, flags: []string{"--sysmon-linux-input"},
+		rulesEnv: "LINUX_RULESET", rules: defaultZircoliteLinuxRules},
+}
+
+// zircoliteImageSelectors is what an image or a collection contributes: the
+// Windows event logs and the Linux audit and syslog files, nothing else.
+var zircoliteImageSelectors = []string{
+	"--set", "winevt",
+	"--select", "var/log/audit/*",
+	"--select", "var/log/syslog*",
+	"--select", "var/log/messages*",
+}
+
+// zircoliteLevels are the values SIGNATURES_ZIRCOLITE_MIN_LEVEL takes (Zircolite's --min-level).
+var zircoliteLevels = map[string]bool{"": true, "informational": true, "low": true, "medium": true, "high": true, "critical": true}
+
+// matchesGlob reports whether a file's base name matches glob, ignoring case
+// for the .evtx extension (Windows names its logs in any case).
+func matchesGlob(glob, name string) bool {
+	if glob == "*.evtx" {
+		return strings.EqualFold(filepath.Ext(name), ".evtx")
+	}
+	ok, _ := filepath.Match(glob, name)
+	return ok
+}
+
+// zircoliteGlobsPresent returns, per log family, the globs that match a file
+// somewhere under dir.
+func zircoliteGlobsPresent(dir string) map[string][]string {
+	found := map[string]map[string]bool{}
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		for _, src := range zircoliteSources {
+			for _, g := range src.globs {
+				if matchesGlob(g, d.Name()) {
+					if found[src.name] == nil {
+						found[src.name] = map[string]bool{}
+					}
+					found[src.name][g] = true
+				}
+			}
+		}
+		return nil
+	})
+	out := map[string][]string{}
+	for _, src := range zircoliteSources {
+		for _, g := range src.globs { // in the declared order
+			if found[src.name][g] {
+				out[src.name] = append(out[src.name], g)
+			}
+		}
+	}
+	return out
+}
+
+// zircoliteMatchesFile reports whether a file name is one Zircolite reads.
+func zircoliteMatchesFile(name string) bool {
+	for _, src := range zircoliteSources {
+		for _, g := range src.globs {
+			if matchesGlob(g, name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// discoverZircolite: every immediate subdirectory holding a log Zircolite
+// reads is one item (a host: a folder of .evtx, a Linux root tree or log
+// folder), and so is every disk image and every UAC collection directly under
+// the root (their logs are pulled off the volume when the item runs); when
+// the root itself holds such logs directly, the root is an item too.
+func discoverZircolite(cfg *batchConfig) ([]string, error) {
+	if lvl := strings.ToLower(cfg.env("MIN_LEVEL", "")); !zircoliteLevels[lvl] {
+		return nil, fmt.Errorf("%s_MIN_LEVEL: %q is not one of informational|low|medium|high|critical", cfg.Prefix, lvl)
+	}
+	entries, err := os.ReadDir(cfg.InputDir)
+	if err != nil {
+		return nil, err
+	}
+	var items []string
+	rootHasLogs := false
+	for _, e := range entries {
+		p := filepath.Join(cfg.InputDir, e.Name())
+		switch {
+		case e.IsDir() && len(zircoliteGlobsPresent(p)) > 0:
+			items = append(items, p)
+		case e.IsDir():
+		case isImageItem(p):
+			items = append(items, p)
+		case archiveExt.MatchString(p) && isCollectionItem(cfg, p):
+			items = append(items, p)
+		case zircoliteMatchesFile(e.Name()):
+			rootHasLogs = true
+		}
+	}
+	if rootHasLogs {
+		items = append(items, cfg.InputDir)
+	}
+	sort.Strings(items)
+	return items, nil
+}
+
+// processZircolite runs the baked Zircolite over one host. An image or a
+// collection has its Windows event logs and Linux audit/syslog files pulled
+// into scratch first (and the scratch goes after). Each log family present
+// runs with its ruleset: one Zircolite run per family and file glob, writing
+// a detections-scope timeline (one JSON line per detection) that is copied
+// into the record file with the family as LogType. A host with no log
+// Zircolite reads is an empty result, not a failure.
+func processZircolite(cfg *batchConfig, item, _ string, w io.Writer) (int, error) {
+	tree := item
+	if st, err := os.Stat(item); err == nil && st.Mode().IsRegular() {
+		scratch, cleanup, err := stageImage(cfg, item, zircoliteImageSelectors...)
+		if err != nil {
+			return 0, err
+		}
+		defer cleanup()
+		tree = scratch
+	}
+	// a Linux root tree's logs live under var/log: the Linux families read
+	// there, not the whole root (a stray audit.log elsewhere is not the host's)
+	linuxEvents := tree
+	if st, err := os.Stat(filepath.Join(tree, "var", "log")); err == nil && st.IsDir() {
+		linuxEvents = filepath.Join(tree, "var", "log")
+	}
+	eventsFor := func(src zircoliteSource) string {
+		if src.name == "evtx" {
+			return tree
+		}
+		return linuxEvents
+	}
+	// the globs present where each family is read: Zircolite fails a run
+	// whose --file-pattern matches nothing, so only those run
+	present := map[string][]string{}
+	for dir := range map[string]bool{tree: true, linuxEvents: true} {
+		for name, globs := range zircoliteGlobsPresent(dir) {
+			for _, src := range zircoliteSources {
+				if src.name == name && eventsFor(src) == dir {
+					present[name] = globs
+				}
+			}
+		}
+	}
+	if len(present) == 0 {
+		cfg.logf(logInfo, "%s: no log Zircolite reads (.evtx, audit.log*, syslog*, messages*)", item)
+		return 0, nil
+	}
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	records := 0
+	for _, src := range zircoliteSources {
+		for i, glob := range present[src.name] {
+			n, err := runZircolite(cfg, src, eventsFor(src), glob, fmt.Sprintf("%s-%d", src.name, i), enc)
+			records += n
+			if err != nil {
+				return records, err
+			}
+		}
+	}
+	return records, nil
+}
+
+// runZircolite is one Zircolite run over events for one log family and glob;
+// it copies the detections timeline into enc, each row tagged with LogType,
+// and returns the rows copied. Zircolite's exit 0 covers a run with and
+// without detections; any other exit fails the item.
+func runZircolite(cfg *batchConfig, src zircoliteSource, events, glob, tag string, enc *json.Encoder) (int, error) {
+	timeline := filepath.Join(cfg.WorkDir, ".zircolite-"+tag+".jsonl")
+	os.Remove(timeline)
+	defer os.Remove(timeline)
+	rules := cfg.env("RULES", "") // an operator ruleset replaces both baked ones
+	if rules == "" {
+		rules = cfg.env(src.rulesEnv, src.rules)
+	}
+	args := []string{"--events", events}
+	args = append(args, src.flags...)
+	if src.name != "evtx" {
+		args = append(args, "--file-pattern", glob)
+	}
+	args = append(args, "--ruleset", rules, "--timeline", timeline, "--timeline-scope", "detections",
+		"--nolog", "-q")
+	if lvl := strings.ToLower(cfg.env("MIN_LEVEL", "")); lvl != "" {
+		args = append(args, "--min-level", lvl)
+	}
+	args = append(args, strings.Fields(cfg.env("ARGS", ""))...)
+	cfg.logf(logDebug, "exec %s %s", zircoliteBinary, strings.Join(args, " "))
+	cmd := exec.Command(zircoliteBinary, args...)
+	// Zircolite writes its rule-analysis cache and temporary files; the image
+	// is read-only, so both go to the work dir (the cache is shared by every
+	// run of the batch)
+	cmd.Dir = cfg.WorkDir
+	cmd.Env = append(os.Environ(), "TMPDIR="+cfg.WorkDir,
+		"ZIRCOLITE_CACHE_DIR="+filepath.Join(cfg.WorkDir, ".zircolite-cache"))
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return 0, fmt.Errorf("zircolite (%s, %s) exited %d", src.name, glob, ee.ExitCode())
+		}
+		return 0, fmt.Errorf("zircolite: %w", err)
+	}
+	f, err := os.Open(timeline)
+	if err != nil {
+		return 0, nil // no detection: Zircolite may leave no file
+	}
+	defer f.Close()
+	n := 0
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1024*1024), 64*1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var row map[string]any
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			return n, fmt.Errorf("zircolite timeline: %w", err)
+		}
+		row["LogType"] = src.name
+		if err := enc.Encode(row); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, sc.Err()
 }
 
 // ---- UAC collections ---------------------------------------------------------------------
@@ -594,15 +892,39 @@ func (c *lineCounter) Write(p []byte) (int, error) {
 // passthroughPath resolves argv[0] of a pass-through call to the executable to
 // exec. The bare name `hayabusa` is the baked binary, which is not on PATH.
 func passthroughPath(name string) (string, error) {
-	if name == "hayabusa" {
+	switch name {
+	case "hayabusa":
 		name = hayabusaBinary
+	case "zircolite":
+		name = zircoliteBinary
 	}
 	return exec.LookPath(name)
 }
 
+// passthroughEnv prepares a pass-through tool's process. Zircolite writes its
+// log (and, unless told otherwise, its outputs) into its working directory,
+// and the image's / is read-only: it runs from the temp dir ($TMPDIR, else
+// /tmp, the run's tmpfs), with its rule cache there too unless one is set.
+// Every other tool runs as it is.
+func passthroughEnv(path string, env []string) ([]string, error) {
+	if path != zircoliteBinary {
+		return env, nil
+	}
+	dir := os.TempDir()
+	if err := os.Chdir(dir); err != nil {
+		return nil, err
+	}
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "ZIRCOLITE_CACHE_DIR=") {
+			return env, nil
+		}
+	}
+	return append(env, "ZIRCOLITE_CACHE_DIR="+filepath.Join(dir, ".zircolite-cache")), nil
+}
+
 func usage() {
-	fmt.Fprint(os.Stderr, "usage: signatures-entry yara|suricata|hayabusa|scan        (env-driven batch)\n"+
-		"       signatures-entry <yara|suricata|hayabusa|gomount|goyara|/opt/dxdfir/scan-list.sh|sh> <args...>   (pass-through)\n"+
+	fmt.Fprint(os.Stderr, "usage: signatures-entry yara|suricata|hayabusa|scan|zircolite        (env-driven batch)\n"+
+		"       signatures-entry <yara|suricata|hayabusa|zircolite|gomount|goyara|/opt/dxdfir/scan-list.sh|sh> <args...>   (pass-through)\n"+
 		"       signatures-entry --version | --print-contract\n")
 }
 
@@ -624,13 +946,16 @@ func main() {
 	if len(args) > 0 && passthrough[args[0]] {
 		path, err := passthroughPath(args[0])
 		if err == nil {
-			err = syscall.Exec(path, args, os.Environ())
+			var env []string
+			if env, err = passthroughEnv(path, os.Environ()); err == nil {
+				err = syscall.Exec(path, args, env)
+			}
 		}
 		fmt.Fprintf(os.Stderr, "signatures-entry: exec %s: %v\n", args[0], err)
 		os.Exit(1)
 	}
 	usage()
-	msg := "no sub-tool named (yara|suricata|hayabusa|scan)"
+	msg := "no sub-tool named (yara|suricata|hayabusa|scan|zircolite)"
 	if len(args) > 0 {
 		msg = fmt.Sprintf("%q is neither a sub-tool nor an allowed pass-through tool", args[0])
 	}

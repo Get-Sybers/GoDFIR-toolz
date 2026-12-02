@@ -7,6 +7,9 @@
     m_uac: /tmp/godfir_signatures_molecule/UAC
     m_out: /tmp/godfir_signatures_molecule/out
     m_work: /tmp/godfir_signatures_molecule/work
+    m_evtx: /tmp/godfir_signatures_molecule/winevt
+    m_linux: /tmp/godfir_signatures_molecule/linux
+    m_zrules: /tmp/godfir_signatures_molecule/zrules/operator.yml
   tasks:
     - name: "converge | the files evidence tree exists"
       ansible.builtin.file:
@@ -59,5 +62,58 @@
           - godfir_run_runs_built[0].argv | select('search', m_uac ~ ':/input:ro') | list | length == 1
           - godfir_run_runs_built[0].argv | select('search', m_out ~ '/yara:/output:rw') | list | length == 1
           - godfir_run_runs_built[0].argv | select('search', m_work ~ '/scan-uac:/work:rw') | list | length == 1
+        fail_msg: "built signatures argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
+        quiet: true
+
+    - name: "converge | the event-log and Linux host trees exist"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: ["{{ m_evtx }}", "{{ m_linux }}", "{{ m_zrules | dirname }}"]
+
+    - name: "converge | the operator Sigma rule exists"
+      ansible.builtin.copy:
+        dest: "{{ m_zrules }}"
+        content: "title: operator rule\n"
+        mode: "0644"
+
+    - name: "converge | build the signatures run specs (zircolite over the host trees)"
+      ansible.builtin.include_role:
+        name: godfir_signatures
+      vars:
+        godfir_signatures_files_dir: ""
+        godfir_signatures_evtx_dir: "{{ m_evtx }}"
+        godfir_signatures_linux_dir: "{{ m_linux }}"
+        godfir_signatures_disk_dir: /tmp/godfir_signatures_molecule/absent
+        godfir_signatures_uac_dir: "{{ m_uac }}"
+        godfir_signatures_out_dir: "{{ m_out }}"
+        godfir_signatures_work_dir: "{{ m_work }}"
+        godfir_signatures_lanes: [zircolite]
+        godfir_signatures_zircolite_rules: "{{ m_zrules }}"
+        godfir_signatures_zircolite_min_level: medium
+
+    # one run per PRESENT host tree (the absent disk tree declares none), each
+    # on its own disk-backed /work, the operator ruleset mounted under its own
+    # name (Zircolite tells JSON from Sigma YAML by extension) and named by
+    # SIGNATURES_ZIRCOLITE_RULES, the minimum level passed through
+    - name: "converge | one zircolite run per present host tree"
+      vars:
+        z_runs: "{{ godfir_run_runs_built | selectattr('name', 'match', '^zircolite:') | list }}"
+      ansible.builtin.assert:
+        that:
+          - godfir_run_runs_built | length == 3
+          - z_runs | map(attribute='name') | list == ['zircolite:evtx', 'zircolite:linux', 'zircolite:uac']
+          - z_runs | map(attribute='argv') | map('last') | unique | list == ['zircolite']
+          - z_runs[0].argv | select('search', m_evtx ~ ':/input:ro') | list | length == 1
+          - z_runs[1].argv | select('search', m_linux ~ ':/input:ro') | list | length == 1
+          - z_runs[2].argv | select('search', m_uac ~ ':/input:ro') | list | length == 1
+          - z_runs[1].argv | select('search', m_out ~ '/zircolite:/output:rw') | list | length == 1
+          - z_runs[0].argv | select('search', m_work ~ '/zircolite-evtx:/work:rw') | list | length == 1
+          - z_runs[1].argv | select('search', m_work ~ '/zircolite-linux:/work:rw') | list | length == 1
+          - z_runs[2].argv | select('search', m_work ~ '/zircolite-uac:/work:rw') | list | length == 1
+          - z_runs[1].argv | select('search', m_zrules ~ ':/rules/zircolite/operator.yml:ro') | list | length == 1
+          - z_runs[1].argv | select('equalto', 'SIGNATURES_ZIRCOLITE_RULES=/rules/zircolite/operator.yml') | list | length == 1
+          - z_runs[1].argv | select('equalto', 'SIGNATURES_ZIRCOLITE_MIN_LEVEL=medium') | list | length == 1
         fail_msg: "built signatures argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
         quiet: true

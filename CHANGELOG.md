@@ -2,6 +2,60 @@
 
 ## Unreleased
 
+- **Zircolite in the detection lane (`signatures v0.4.0`).** The image bakes
+  the pinned [Zircolite](https://github.com/wagga40/Zircolite) `4.10.2`
+  standalone bundle (LGPL-3.0-or-later; `ZIRCOLITE_VERSION` + `ZC_SHA_*`,
+  sha256-verified against the release's `SHA256SUMS`, its version and the two
+  default rulesets checked at build) under `/opt/dxdfir/zircolite`, behind a
+  new `zircolite` sub-tool (signatures-entry `TOOL_VERSION` 0.5.0). It runs
+  Sigma over every host it can read: an item is each immediate subdirectory
+  holding a log Zircolite reads, and each disk image and UAC collection
+  directly under the input (their logs pulled by the baked gomount into
+  `<WORK_DIR>` while it runs).
+  - **Coverage.** Windows `.evtx` with `rules_windows_merged.json` (SigmaHQ,
+    4529 rules); Linux auditd (`audit.log*`, `--auditd-input --timefield
+    timestamp`) and Sysmon for Linux (`syslog*`/`messages*`,
+    `--sysmon-linux-input`) with `rules_linux.json` (SigmaHQ, 217 rules), both
+    DRL-1.1. A Linux root tree's logs are read under its `var/log`. **macOS has
+    no Zircolite parser or ruleset** (SigmaHQ's macOS rules need EDR
+    telemetry a disk image or UAC collection does not hold): a Mac is an
+    item with no detections, and `scan` still runs YARA over its files.
+  - **Output.** `<OUT_DIR>/<item>/zircolite.jsonl`: Zircolite's
+    detections-scope timeline rows plus `LogType` (`evtx`, `auditd`,
+    `sysmon_linux`). Zircolite runs with `--nolog` from `<WORK_DIR>`, with
+    `TMPDIR` and `ZIRCOLITE_CACHE_DIR` there (the rootfs is read-only).
+  - **Variables.** `SIGNATURES_ZIRCOLITE_WINDOWS_RULESET`, `_LINUX_RULESET`,
+    `_RULES` (an operator Zircolite JSON ruleset or Sigma YAML rule or
+    directory, for every family) and `_MIN_LEVEL` (a bad level is a config
+    error), plus the reserved ones.
+  - **Image.** The bundle's byte-identical second copies of `rules/` and
+    `gui/` under `_internal/` are dropped (the build diffs them first),
+    and the bundle is root-owned (unzip kept the archive's uid 1000). The
+    image is ~300 MB larger (Zircolite's embedded runtime and DuckDB).
+    `zircolite` is a pass-through tool too; it runs from `$TMPDIR`, since it
+    writes its log into its working directory.
+  - **Fix: `hayabusa` on a disk image with no event logs.** A Linux or Mac
+    disk image failed its `hayabusa` item ("No .evtx files were found",
+    exit 1), so every run over a mixed disk-image tree ended `partial`. An
+    image with no `.evtx` is now an empty timeline, as a no-detection run is.
+  - **Tests.** Unit tests cover discovery, the three families and their
+    flags, a stray `audit.log` outside `var/log`, images and collections,
+    the operator ruleset, `MIN_LEVEL`, the pass-through and the hayabusa
+    fix. `test/contract_test.sh` gains a `zircolite` stage over the `.evtx`
+    fixture and a new synthetic Linux host (`test/fixtures/linux/`) that
+    must detect in all three families, plus a bad-`MIN_LEVEL` exit 2.
+  - **`godfir_signatures`**: `zircolite` is a fifth sub-tool (the default
+    set is all five), with one run per present host tree (the evtx tree,
+    the new `godfir_signatures_linux_dir`, and the disk-image, VM and UAC
+    trees) into `<out_dir>/zircolite/`, each on `<work_dir>/zircolite-<tree>`
+    (the work dir is now required when zircolite is selected).
+    `godfir_signatures_zircolite_rules` mounts an operator ruleset under its
+    own name at `/rules/zircolite/`; `godfir_signatures_zircolite_min_level`
+    passes `--min-level`. The molecule covers the runs, their work dirs, the
+    rules mount and the level. `images.yml` (both copies) records
+    `release: v0.4.0`, adds the `zircolite` alias and drops the digest until
+    Build & Push publishes the tag. Collections 0.2.10.
+
 - **UAC-release image digests recorded (`plaso v0.3.0`, `signatures v0.3.0`).**
   The two Build & Push runs (46828888891, 46828892511, from main @ `c6b3f92`,
   the #132 merge) published the images to `ghcr.io/get-sybers/godfir-toolz/`;

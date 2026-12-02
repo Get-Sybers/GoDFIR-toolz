@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The framework conformance smoke test for the signatures multi-tool image
-# (docs/framework 06.5): yara/suricata/hayabusa each over their fixtures,
-# plus idempotency and the config-error exits. `scan` needs an NTFS image
+# (docs/framework 06.5): yara/suricata/hayabusa/zircolite each over their
+# fixtures, plus idempotency and the config-error exits. `scan` needs an NTFS image
 # and is covered by the Go unit tests with a stub pipe. IMAGE=<ref> reuses
 # a built image.
 set -euo pipefail
@@ -16,12 +16,15 @@ scratch="$(mktemp -d)"
 # the image writes its output as uid 2000: what the host user cannot remove
 # is left for the OS's tmp reaper rather than failing a passed test
 trap 'rm -rf "$scratch" 2>/dev/null || true' EXIT
-mkdir -p "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/work"
+mkdir -p "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/hosts" "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/out-zircolite" "$scratch/work"
 cp -R "$here/fixtures/staged/." "$scratch/staged/"
 cp -R "$here/fixtures/pcaps/." "$scratch/pcaps/"
 cp -R "$here/fixtures/evtx/." "$scratch/evtx/"
-chmod -R a+rX "$scratch/staged" "$scratch/pcaps" "$scratch/evtx"
-chmod 777 "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/work"
+# zircolite: a Windows host (the .evtx fixture) beside a Linux one
+cp -R "$here/fixtures/evtx/hostA" "$scratch/hosts/winhost"
+cp -R "$here/fixtures/linux/lin01" "$scratch/hosts/lin01"
+chmod -R a+rX "$scratch/staged" "$scratch/pcaps" "$scratch/evtx" "$scratch/hosts"
+chmod 777 "$scratch/out-yara" "$scratch/out-suricata" "$scratch/out-hayabusa" "$scratch/out-zircolite" "$scratch/work"
 
 IMAGE="${IMAGE:-contract-test/signatures:latest}"
 if [[ -z "${IMAGE_PREBUILT:-}" && "$IMAGE" == contract-test/* ]]; then
@@ -93,7 +96,36 @@ print(f"hayabusa: {len(lines)} detections in {timeline}")
 PY
 }
 
-for sub in yara suricata hayabusa; do
+# zircolite <summary> <out dir>: both hosts processed, each zircolite.jsonl
+# holds detection rows (the summary's records between them), and the three
+# log families each detected: the Windows host's evtx, the Linux host's
+# auditd (audit.log and its rotation) and Sysmon for Linux
+zircolite() {
+    python3 - "$1" "$2" <<'PY' || exit 1
+import json, os, sys
+s = json.load(open(sys.argv[1])); out = sys.argv[2]
+if s["inputs"] != 2 or s["processed"] != 2:
+    sys.exit(f"FAIL zircolite must process both fixture hosts: {s}")
+rows, families = 0, {}
+for host, want in (("winhost", {"evtx"}), ("lin01", {"auditd", "sysmon_linux"})):
+    got = set()
+    for l in open(os.path.join(out, host, "zircolite.jsonl")):
+        d = json.loads(l); rows += 1
+        if not d.get("RuleTitle") or not d.get("Timestamp"):
+            sys.exit(f"FAIL not a detection record: {l[:200]}")
+        got.add(d.get("LogType"))
+        families[d.get("LogType")] = families.get(d.get("LogType"), 0) + 1
+    if got != want:
+        sys.exit(f"FAIL {host}: detections from {sorted(got)}, want {sorted(want)}")
+if rows != s["records"]:
+    sys.exit(f"FAIL {rows} rows on disk, the summary counts {s['records']} records")
+if families.get("auditd", 0) < 3:
+    sys.exit(f"FAIL the auditd rotation (audit.log.1) was not read: {families}")
+print(f"zircolite: {rows} detections {families}")
+PY
+}
+
+for sub in yara suricata hayabusa zircolite; do
     P="SIGNATURES_$(printf '%s' "$sub" | tr '[:lower:]' '[:upper:]')"
     envfile="$scratch/env-$sub"
     printf '%s_INPUT_DIR=/input\n%s_OUT_DIR=/output\n%s_WORK_DIR=/work\n%s_FORCE=0\n%s_LOG_LEVEL=info\n' "$P" "$P" "$P" "$P" "$P" >"$envfile"
@@ -101,11 +133,13 @@ for sub in yara suricata hayabusa; do
         yara)     in="$scratch/staged"; out="$scratch/out-yara" ;;
         suricata) in="$scratch/pcaps";  out="$scratch/out-suricata" ;;
         hayabusa) in="$scratch/evtx";   out="$scratch/out-hayabusa" ;;
+        zircolite) in="$scratch/hosts"; out="$scratch/out-zircolite" ;;
     esac
     echo "== $sub: batch run, expect exit 0"
     rc=0; run "$sub" "$in" "$out" "$envfile" "$scratch/$sub.out1" "$scratch/$sub.err1" || rc=$?
     check "$scratch/$sub.out1" 0 "$rc" ok || { cat "$scratch/$sub.err1" >&2; exit 1; }
     [[ "$sub" != hayabusa ]] || timeline "$scratch/$sub.out1" "$out/hostA"
+    [[ "$sub" != zircolite ]] || zircolite "$scratch/$sub.out1" "$out"
     before="$(cd "$out" && find . -type f | sort)"
     echo "== $sub: rerun, idempotent"
     rc=0; run "$sub" "$in" "$out" "$envfile" "$scratch/$sub.out2" "$scratch/$sub.err2" || rc=$?
@@ -119,6 +153,11 @@ echo "== yara: bad environment (missing input mount), expect exit 2"
 sed 's|^SIGNATURES_YARA_INPUT_DIR=.*|SIGNATURES_YARA_INPUT_DIR=/does-not-exist|' "$scratch/env-yara" >"$scratch/env-bad"
 rc=0; run yara "$scratch/staged" "$scratch/out-yara" "$scratch/env-bad" "$scratch/bad.out" "$scratch/bad.err" || rc=$?
 check "$scratch/bad.out" 2 "$rc" config_error || { cat "$scratch/bad.err" >&2; exit 1; }
+
+echo "== zircolite: bad MIN_LEVEL, expect exit 2"
+printf 'SIGNATURES_ZIRCOLITE_MIN_LEVEL=severe\n' | cat "$scratch/env-zircolite" - >"$scratch/env-badlevel"
+rc=0; run zircolite "$scratch/hosts" "$scratch/out-zircolite" "$scratch/env-badlevel" "$scratch/badlevel.out" "$scratch/badlevel.err" || rc=$?
+check "$scratch/badlevel.out" 2 "$rc" config_error || { cat "$scratch/badlevel.err" >&2; exit 1; }
 
 echo "== no sub-tool named, expect exit 2"
 rc=0; run "" "$scratch/staged" "$scratch/out-yara" "$scratch/env-yara" "$scratch/none.out" "$scratch/none.err" || rc=$?

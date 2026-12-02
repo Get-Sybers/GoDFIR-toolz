@@ -1,7 +1,7 @@
 # godfir_signatures
 
 The detection lane of [`get_sybers.godfir_run`](../../README.md): the YARA,
-Suricata, Hayabusa and disk-`scan` sub-tools of the `get-sybers/signatures` image
+Suricata, Hayabusa, Zircolite and disk-`scan` sub-tools of the `get-sybers/signatures` image
 over the evidence trees, under the `godfir_run` confinement skeleton. It declares
 one run per **selected sub-tool** and **present evidence tree** — a tree left
 empty or absent on disk is skipped.
@@ -16,6 +16,19 @@ empty or absent on disk is skipped.
   by `gomount identify`), streamed through gomount into goyara. A collection
   streams its `[root]/` tree, the host's files, into `yara/<archive>/scan.jsonl`;
   a gzip'd one is spooled on the run's `/work` (`godfir_signatures_work_dir`).
+- **zircolite** — Sigma rules over every host it can read, one run per present
+  tree: the loose event-log tree, the Linux hosts tree
+  (`godfir_signatures_linux_dir`: one folder per host, loose logs or a root
+  tree) and, on the image, the disk-image, VM and UAC trees. It reads Windows
+  `.evtx` with Zircolite's Windows ruleset, and Linux auditd (`audit.log*`)
+  and Sysmon for Linux (`syslog*`/`messages*`) with its Linux ruleset. macOS
+  has no Zircolite parser or ruleset: a Mac yields no detections. Records land
+  in `zircolite/<host>/zircolite.jsonl`; each tree gets its own `/work`
+  (`<work_dir>/zircolite-<tree>`) for the pulled logs, Zircolite's working
+  databases and its rule cache. `godfir_signatures_zircolite_rules` mounts an
+  operator ruleset (a Zircolite JSON ruleset, or a Sigma YAML rule or
+  directory) used for every family; `godfir_signatures_zircolite_min_level`
+  drops rules below a level.
 
 Exits 1/3 are tolerated (`godfir_run_require_no_failures: false`; gate on output).
 The lane takes the evidence-tree paths and the output/scratch roots as inputs —
@@ -24,9 +37,13 @@ Variables: `meta/argument_specs.yml`.
 
 ## Testing
 
-Offline `godfir_run_build_only` molecule: with only the files tree present and
-`lanes: [yara]`, it asserts the built `yara` run argv (image, `/input` ro,
-`/output` under `yara/`) without a daemon or the real image.
+Offline `godfir_run_build_only` molecule, without a daemon or the real
+image: with only the files tree present and `lanes: [yara]` it asserts the
+built `yara` run argv (image, `/input` ro, `/output` under `yara/`); with
+only the UAC tree and `lanes: [scan]`, the `scan:uac` run on its own `/work`;
+and with the evtx, Linux and UAC trees and `lanes: [zircolite]`, one
+`zircolite` run per tree, each on its own `/work`, with the operator ruleset
+and the minimum level passed through.
 
 ```bash
 molecule test

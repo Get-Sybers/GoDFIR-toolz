@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -185,11 +186,30 @@ func TestHayabusaOnImage(t *testing.T) {
 	if entries, _ := os.ReadDir(cfg.WorkDir); len(entries) != 0 {
 		t.Fatalf("scratch left behind: %v", entries)
 	}
-	// nothing on the volume (gomount exit 1) is an empty timeline, not a failure
-	gomountBinary = stub(t, "gomount", `exit 1`)
-	hayabusaBinary = stub(t, "hayabusa", "exit 0")
-	if n, err := processHayabusa(cfg, items[0], t.TempDir(), &bytes.Buffer{}); err != nil || n != 0 {
-		t.Errorf("empty image = %d, %v", n, err)
+	// an image with no event logs (a Linux or Mac disk) is an empty timeline,
+	// not a failure, whether gomount matched nothing (exit 1) or pulled no
+	// .evtx: hayabusa is not run at all (the real one exits 1 on a tree with
+	// no .evtx, which failed every Linux image's item)
+	hayabusaBinary = stub(t, "hayabusa", `echo '[ERROR] No .evtx files were found.' >&2; exit 1`)
+	for name, gm := range map[string]string{
+		"nothing matched": `exit 1`,
+		"no evtx pulled":  `o=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2"; shift;; esac; shift; done; mkdir -p "$o/etc"; echo db01 > "$o/etc/hostname"`,
+	} {
+		gomountBinary = stub(t, "gomount", gm)
+		itemDir := t.TempDir()
+		var idx bytes.Buffer
+		if n, err := processHayabusa(cfg, items[0], itemDir, &idx); err != nil || n != 0 {
+			t.Errorf("%s: empty image = %d, %v", name, n, err)
+		}
+		if st, err := os.Stat(filepath.Join(itemDir, "timeline.jsonl")); err != nil || st.Size() != 0 {
+			t.Errorf("%s: want an empty timeline.jsonl: %v", name, err)
+		}
+		if !strings.Contains(idx.String(), `"records":0`) {
+			t.Errorf("%s: index = %s", name, idx.String())
+		}
+		if entries, _ := os.ReadDir(cfg.WorkDir); len(entries) != 0 {
+			t.Errorf("%s: scratch left behind: %v", name, entries)
+		}
 	}
 }
 
@@ -327,5 +347,215 @@ func TestSubtoolBindings(t *testing.T) {
 		if tool.name != "signatures" || tool.subtool != name || tool.prefix != "SIGNATURES_"+strings.ToUpper(name) {
 			t.Errorf("%s binding = %+v", name, tool)
 		}
+	}
+}
+
+// zircoliteStub stands in for the Zircolite bundle: it records its argv (one
+// line per run, its environment's TMPDIR and cache dir after it) and writes
+// one detection row per run into the --timeline it is given, naming the
+// --events and --file-pattern it read.
+func zircoliteStub(t *testing.T, argvLog string, exit int) string {
+	t.Helper()
+	return stub(t, "Zircolite", `printf '%s | TMPDIR=%s CACHE=%s\n' "$*" "$TMPDIR" "$ZIRCOLITE_CACHE_DIR" >> `+shQuote(argvLog)+`
+ev=""; fp=""; tl=""
+while [ $# -gt 0 ]; do case "$1" in --events) ev="$2"; shift;; --file-pattern) fp="$2"; shift;; --timeline) tl="$2"; shift;; esac; shift; done
+printf '{"Timestamp":"2026-11-28T03:15:00+00:00","Computer":"web01","Level":"high","RuleTitle":"r","Events":"%s","Pattern":"%s"}\n' "$ev" "$fp" > "$tl"
+exit `+strconv.Itoa(exit))
+}
+
+func TestZircoliteDiscover(t *testing.T) {
+	in := t.TempDir()
+	for _, f := range []string{
+		"WINHOST/Logs/Security.evtx",
+		"web01/var/log/audit/audit.log", "web01/var/log/syslog",
+		"centos/var/log/messages-20261128",
+		"empty/readme.txt",
+		"disk.E01", "disk.E02",
+		"uac-db01-linux-20260101000000.tar.gz", "notes.zip",
+		"loose.EVTX",
+	} {
+		os.MkdirAll(filepath.Join(in, filepath.Dir(f)), 0o755)
+		os.WriteFile(filepath.Join(in, f), []byte("x"), 0o644)
+	}
+	env := map[string]string{"SIGNATURES_ZIRCOLITE_INPUT_DIR": in}
+	cfg := cfgFor(t, "SIGNATURES_ZIRCOLITE", env)
+	cfg.Tool, cfg.OutDir = "zircolite", t.TempDir()
+	gomountBinary = stub(t, "gomount", `case "$2" in *uac-*) printf '{"volumes":[{"fstype":"uac"}]}';; *) printf '{"volumes":[]}';; esac`)
+	items, err := discoverZircolite(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range items {
+		rel, _ := filepath.Rel(in, it)
+		got = append(got, rel)
+	}
+	want := []string{".", "WINHOST", "centos", "disk.E01", "uac-db01-linux-20260101000000.tar.gz", "web01"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("discover = %v, want %v", got, want)
+	}
+	env["SIGNATURES_ZIRCOLITE_MIN_LEVEL"] = "severe"
+	if _, err := discoverZircolite(cfg); err == nil {
+		t.Error("an unknown MIN_LEVEL must be a config error")
+	}
+}
+
+// A loose Linux root: one run per log family present, read under var/log,
+// each with the Linux ruleset and its input flags; every row carries LogType.
+func TestZircoliteLinuxHost(t *testing.T) {
+	host := t.TempDir()
+	for _, f := range []string{"var/log/audit/audit.log", "var/log/audit/audit.log.1", "var/log/syslog", "etc/hostname"} {
+		os.MkdirAll(filepath.Join(host, filepath.Dir(f)), 0o755)
+		os.WriteFile(filepath.Join(host, f), []byte("x"), 0o644)
+	}
+	argvLog := filepath.Join(t.TempDir(), "argv")
+	zircoliteBinary = zircoliteStub(t, argvLog, 0)
+	cfg := cfgFor(t, "SIGNATURES_ZIRCOLITE", map[string]string{})
+	var out bytes.Buffer
+	n, err := processZircolite(cfg, host, t.TempDir(), &out)
+	if err != nil || n != 2 {
+		t.Fatalf("process = %d, %v", n, err)
+	}
+	raw, _ := os.ReadFile(argvLog)
+	runs := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(runs) != 2 {
+		t.Fatalf("runs = %q", runs)
+	}
+	logs := filepath.Join(host, "var", "log")
+	for _, want := range []string{
+		"--events " + logs + " --auditd-input --timefield timestamp --file-pattern audit.log* --ruleset " + defaultZircoliteLinuxRules,
+		"--events " + logs + " --sysmon-linux-input --file-pattern syslog* --ruleset " + defaultZircoliteLinuxRules,
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("no run %q in\n%s", want, raw)
+		}
+	}
+	for _, r := range runs {
+		if !strings.Contains(r, "--timeline-scope detections --nolog -q") ||
+			!strings.HasSuffix(r, "TMPDIR="+cfg.WorkDir+" CACHE="+filepath.Join(cfg.WorkDir, ".zircolite-cache")) {
+			t.Errorf("run without the detections timeline or the work-dir cache: %q", r)
+		}
+	}
+	var types []string
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var row map[string]any
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			t.Fatal(err)
+		}
+		types = append(types, row["LogType"].(string))
+		if row["RuleTitle"] != "r" {
+			t.Errorf("row lost Zircolite's fields: %v", row)
+		}
+	}
+	if strings.Join(types, ",") != "auditd,sysmon_linux" {
+		t.Errorf("LogType = %v", types)
+	}
+	if entries, _ := os.ReadDir(cfg.WorkDir); len(entries) != 0 {
+		t.Errorf("timeline files left in the work dir: %v", entries)
+	}
+}
+
+// A root tree's Linux logs are read under var/log only: an audit.log elsewhere
+// in the tree (a backup, an application's own) gets no auditd run, which
+// would otherwise fail the item (Zircolite exits 1 when --file-pattern
+// matches nothing under --events).
+func TestZircoliteLinuxStrayLog(t *testing.T) {
+	host := t.TempDir()
+	for _, f := range []string{"srv/backup/audit.log", "var/log/syslog"} {
+		os.MkdirAll(filepath.Join(host, filepath.Dir(f)), 0o755)
+		os.WriteFile(filepath.Join(host, f), []byte("x"), 0o644)
+	}
+	argvLog := filepath.Join(t.TempDir(), "argv")
+	zircoliteBinary = zircoliteStub(t, argvLog, 0)
+	cfg := cfgFor(t, "SIGNATURES_ZIRCOLITE", map[string]string{})
+	var out bytes.Buffer
+	if n, err := processZircolite(cfg, host, t.TempDir(), &out); err != nil || n != 1 {
+		t.Fatalf("process = %d, %v", n, err)
+	}
+	raw, _ := os.ReadFile(argvLog)
+	runs := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(runs) != 1 || !strings.Contains(runs[0], "--events "+filepath.Join(host, "var", "log")+" --sysmon-linux-input --file-pattern syslog*") {
+		t.Errorf("runs = %q, want the one sysmon_linux run over var/log", runs)
+	}
+}
+
+// A disk image: its event logs and Linux audit/syslog files are pulled into
+// scratch (TMPDIR on the work dir), Zircolite runs over that with the Windows
+// ruleset for the .evtx, the operator ruleset and MIN_LEVEL apply, and the
+// scratch goes.
+func TestZircoliteImage(t *testing.T) {
+	in := t.TempDir()
+	img := filepath.Join(in, "host.vmdk")
+	os.WriteFile(img, []byte("KDMV"), 0o644)
+	pullLog := filepath.Join(t.TempDir(), "pull")
+	gomountBinary = stub(t, "gomount", `printf '%s TMPDIR=%s\n' "$*" "$TMPDIR" > `+shQuote(pullLog)+`
+o=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2"; shift;; esac; shift; done
+mkdir -p "$o/Windows/System32/winevt/Logs"; printf 'x' > "$o/Windows/System32/winevt/Logs/Security.evtx"`)
+	argvLog := filepath.Join(t.TempDir(), "argv")
+	zircoliteBinary = zircoliteStub(t, argvLog, 0)
+	cfg := cfgFor(t, "SIGNATURES_ZIRCOLITE", map[string]string{
+		"SIGNATURES_ZIRCOLITE_RULES": "/rules/zircolite", "SIGNATURES_ZIRCOLITE_MIN_LEVEL": "High"})
+	var out bytes.Buffer
+	n, err := processZircolite(cfg, img, t.TempDir(), &out)
+	if err != nil || n != 1 {
+		t.Fatalf("process image = %d, %v", n, err)
+	}
+	pull, _ := os.ReadFile(pullLog)
+	if want := "materialise --out " + filepath.Join(cfg.WorkDir, "host.vmdk") +
+		" --set winevt --select var/log/audit/* --select var/log/syslog* --select var/log/messages* " + img +
+		" TMPDIR=" + cfg.WorkDir; strings.TrimSpace(string(pull)) != want {
+		t.Errorf("pull = %q\nwant %q", strings.TrimSpace(string(pull)), want)
+	}
+	raw, _ := os.ReadFile(argvLog)
+	if !strings.Contains(string(raw), "--events "+filepath.Join(cfg.WorkDir, "host.vmdk")+" --ruleset /rules/zircolite") ||
+		strings.Contains(string(raw), "--file-pattern") || !strings.Contains(string(raw), "--min-level high") {
+		t.Errorf("windows run = %s", raw)
+	}
+	if _, err := os.Stat(filepath.Join(cfg.WorkDir, "host.vmdk")); err == nil {
+		t.Error("scratch left behind")
+	}
+	// nothing on the volume (gomount exit 1): an empty result, not a failure
+	gomountBinary = stub(t, "gomount", `exit 1`)
+	if n, err := processZircolite(cfg, img, t.TempDir(), &bytes.Buffer{}); err != nil || n != 0 {
+		t.Errorf("empty image = %d, %v", n, err)
+	}
+	// Zircolite failing fails the item
+	gomountBinary = stub(t, "gomount", `o=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2"; shift;; esac; shift; done; mkdir -p "$o"; printf x > "$o/System.evtx"`)
+	zircoliteBinary = zircoliteStub(t, argvLog, 1)
+	if _, err := processZircolite(cfg, img, t.TempDir(), &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "exited 1") {
+		t.Errorf("zircolite exit 1 = %v, want a failed item", err)
+	}
+}
+
+// The zircolite pass-through runs from the temp dir with its cache there
+// (the image's / is read-only and Zircolite writes its log into its working
+// directory); an operator's ZIRCOLITE_CACHE_DIR is kept, and any other tool
+// is left as it is.
+func TestPassthroughEnv(t *testing.T) {
+	wd, _ := os.Getwd()
+	t.Cleanup(func() { os.Chdir(wd) })
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	saved := zircoliteBinary
+	t.Cleanup(func() { zircoliteBinary = saved })
+	zircoliteBinary = "/opt/dxdfir/zircolite/Zircolite"
+
+	env, err := passthroughEnv("/usr/bin/yara", []string{"A=1"})
+	if err != nil || strings.Join(env, " ") != "A=1" {
+		t.Fatalf("yara env = %v, %v", env, err)
+	}
+	if now, _ := os.Getwd(); now != wd {
+		t.Errorf("yara pass-through moved the working directory to %s", now)
+	}
+	env, err = passthroughEnv(zircoliteBinary, []string{"A=1"})
+	if err != nil || strings.Join(env, " ") != "A=1 ZIRCOLITE_CACHE_DIR="+filepath.Join(tmp, ".zircolite-cache") {
+		t.Fatalf("zircolite env = %v, %v", env, err)
+	}
+	if now, _ := os.Getwd(); now != tmp {
+		t.Errorf("zircolite runs from %s, want %s", now, tmp)
+	}
+	env, _ = passthroughEnv(zircoliteBinary, []string{"ZIRCOLITE_CACHE_DIR=/work/c"})
+	if strings.Join(env, " ") != "ZIRCOLITE_CACHE_DIR=/work/c" {
+		t.Errorf("operator cache dir not kept: %v", env)
 	}
 }

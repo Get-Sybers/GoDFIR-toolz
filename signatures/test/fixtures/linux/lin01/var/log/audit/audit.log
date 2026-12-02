@@ -1,0 +1,3 @@
+type=SYSCALL msg=audit(1764299700.100:9001): arch=c000003e syscall=59 success=yes exit=0 a0=55d1 a1=55d2 a2=55d3 a3=0 items=2 ppid=2214 pid=2301 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts0 ses=3 comm="whoami" exe="/usr/bin/whoami" key="exec"
+type=EXECVE msg=audit(1764299700.100:9001): argc=1 a0="whoami"
+type=EXECVE msg=audit(1764299710.200:9002): argc=3 a0="chmod" a1="+x" a2="/tmp/.x"
