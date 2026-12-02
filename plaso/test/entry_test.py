@@ -33,6 +33,46 @@ done
 case "$src" in *fail*) echo "boom" >&2; exit 1 ;; esac
 printf 'plaso-storage' > "$out"
 """
+# stub gomount: identify answers by name (uac-* is a collection, broken* is
+# unreadable, anything else is not one); materialise stages a host root for
+# volume 1 and a bodyfile for volume 2. Every call is logged with its TMPDIR.
+STUB_GOMOUNT = """#!/bin/sh
+printf '%s TMPDIR=%s\\n' "$*" "$TMPDIR" >> "$GOMOUNT_CALLS"
+case "$1" in
+identify)
+  case "$2" in
+    *uac-*) printf '{"volumes":[{"volume":1,"source":"[root]","fstype":"uac"},{"volume":2,"source":"uac","fstype":"uac-meta"}]}' ;;
+    *broken*) echo "gomount: open image: unexpected EOF" >&2; exit 1 ;;
+    *) printf '{"volumes":[]}' ;;
+  esac ;;
+materialise)
+  out=""; vol=""
+  while [ $# -gt 0 ]; do case "$1" in --out) out="$2"; shift ;; --volume) vol="$2"; shift ;; esac; shift; done
+  mkdir -p "$out"
+  if [ "$vol" = 1 ]; then
+    mkdir -p "$out/etc" "$out/var/log"
+    printf 'ID=debian\\n' > "$out/etc/os-release"
+    printf 'Jan  1 00:00:01 web01 sshd[1]: Accepted password\\n' > "$out/var/log/auth.log"
+    echo '{"tool":"gomount","subtool":"materialise","status":"ok","inputs":1,"processed":1,"records":2,"exit":0}'
+  else
+    mkdir -p "$out/bodyfile"
+    printf '0|/etc/passwd|1|-rw-r--r--|0|0|10|1|2|3|4\\n' > "$out/bodyfile/bodyfile.txt"
+    echo '{"tool":"gomount","subtool":"materialise","status":"ok","inputs":1,"processed":1,"records":1,"exit":0}'
+  fi ;;
+esac
+"""
+# stub log2timeline for a staged collection: the source must hold the host
+# root and the bodyfile while it runs; its argv is recorded
+STUB_L2T_UAC = """#!/bin/sh
+printf '%s\\n' "$@" > "$L2T_ARGV"
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in --storage-file) out="$2"; shift ;; esac
+  src="$1"; shift
+done
+[ -f "$src/etc/os-release" ] && [ -f "$src/[uac]/bodyfile/bodyfile.txt" ] || { echo "stage incomplete: $src" >&2; exit 9; }
+printf 'plaso-storage' > "$out"
+"""
 STUB_PSORT = """#!/bin/sh
 out=""
 while [ $# -gt 0 ]; do
@@ -107,7 +147,8 @@ class EntryTest(unittest.TestCase):
         code, s = self.run_batch("log2timeline")
         self.assertEqual((code, s["status"], s["inputs"], s["processed"]), (0, "ok", 2, 2))
         self.assertTrue(os.path.isfile(os.path.join(self.out, "hostA", "hostA.plaso")))
-        self.assertTrue(os.path.isfile(os.path.join(self.out, "disk.E01", "disk.plaso")))
+        # the storage file is named after the item's folder: <item>/<item>.plaso
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "disk.E01", "disk.E01.plaso")))
         self.assertTrue(os.path.isfile(os.path.join(self.out, "hostA", "log2timeline.jsonl")))
         # idempotent
         code, s = self.run_batch("log2timeline")
@@ -115,6 +156,112 @@ class EntryTest(unittest.TestCase):
         # forced
         code, s = self.run_batch("log2timeline", PLASO_LOG2TIMELINE_FORCE="yes")
         self.assertEqual((code, s["processed"], s["skipped"]), (0, 2, 0))
+
+    def test_psort_renders_beside_log2timelines_storage_file(self):
+        # the whole lane: log2timeline into OUT, then psort over OUT into OUT —
+        # each timeline lands in its item's own folder, beside <item>.plaso,
+        # for a dotted image name too (never in a second <item>_<stem>/ folder)
+        os.makedirs(os.path.join(self.inp, "hostA"))
+        with open(os.path.join(self.inp, "disk.E01"), "wb") as fh:
+            fh.write(b"EVF")
+        self.run_batch("log2timeline")
+        code, s = self.run_batch("psort", PLASO_PSORT_INPUT_DIR=self.out, PLASO_PSORT_OUT_DIR=self.out)
+        self.assertEqual((code, s["processed"]), (0, 2), s)
+        self.assertEqual(sorted(os.listdir(self.out)), ["disk.E01", "hostA"])
+        for item in ("disk.E01", "hostA"):
+            self.assertTrue(os.path.isfile(os.path.join(self.out, item, "timeline.jsonl")), item)
+
+    def test_log2timeline_rerun_drops_a_stale_storage_file(self):
+        # an item forced again keeps one storage file: an earlier run's,
+        # whatever it was named, goes
+        with open(os.path.join(self.inp, "disk.E01"), "wb") as fh:
+            fh.write(b"EVF")
+        os.makedirs(os.path.join(self.out, "disk.E01"))
+        with open(os.path.join(self.out, "disk.E01", "disk.plaso"), "wb") as fh:
+            fh.write(b"old")
+        code, _ = self.run_batch("log2timeline", PLASO_LOG2TIMELINE_FORCE="1")
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(f for f in os.listdir(os.path.join(self.out, "disk.E01")) if f.endswith(".plaso")),
+                         ["disk.E01.plaso"])
+
+    def _uac_fixture(self):
+        self.calls = os.path.join(self.tmp, "gomount.calls")
+        self.l2t_argv = os.path.join(self.tmp, "l2t.argv")
+        os.environ["GOMOUNT_CALLS"], os.environ["L2T_ARGV"] = self.calls, self.l2t_argv
+        self.addCleanup(os.environ.pop, "GOMOUNT_CALLS", None)
+        self.addCleanup(os.environ.pop, "L2T_ARGV", None)
+        for name, body in (("gomount", STUB_GOMOUNT), ("log2timeline", STUB_L2T_UAC)):
+            p = os.path.join(self.bin, name)
+            with open(p, "w") as fh:
+                fh.write(body)
+            os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
+        for f in ("uac-web01-linux-20260101000000.tar.gz", "uac-web01-linux-20260101000000.log",
+                  "notes.zip", "broken.tgz"):
+            with open(os.path.join(self.inp, f), "wb") as fh:
+                fh.write(b"x")
+
+    def test_log2timeline_over_a_uac_collection(self):
+        self._uac_fixture()
+        work = os.path.join(self.tmp, "work")
+        code, s = self.run_batch("log2timeline")
+        # the collection is the one item: notes.zip is not a collection,
+        # broken.tgz is unreadable, the acquisition log is never a candidate
+        self.assertEqual((code, s["status"], s["inputs"], s["processed"]), (0, "ok", 1, 1), s)
+        item = "uac-web01-linux-20260101000000.tar.gz"
+        self.assertTrue(os.path.isfile(os.path.join(self.out, item, f"{item}.plaso")))
+        with open(os.path.join(self.out, item, "log2timeline.jsonl")) as fh:
+            index = json.loads(fh.read())
+        self.assertEqual((index["source"], index["parsers"]), ("uac", entry.DEFAULT_UAC_PARSERS))
+        with open(self.l2t_argv) as fh:
+            argv = fh.read().split("\n")
+        # the staged host root is the source, under the work dir; the UAC
+        # parser expression, and no image-only flags
+        self.assertEqual(argv[argv.index("--parsers") + 1], "linux,macos,bodyfile,!filestat")
+        self.assertIn(os.path.join(work, "uac-stage", item), argv)
+        self.assertNotIn("--partitions", argv)
+        # plaso's own log beside the item, never in the (read-only) cwd
+        self.assertEqual(argv[argv.index("--logfile") + 1], os.path.join(self.out, item, "log2timeline-plaso.log"))
+        self.assertNotIn("--vss-stores", argv)
+        # the stage is gone (its root too), and every gomount child spooled on the work dir
+        self.assertFalse(os.path.exists(os.path.join(work, "uac-stage")))
+        with open(self.calls) as fh:
+            calls = fh.read().splitlines()
+        self.assertTrue(all(c.endswith(f"TMPDIR={work}") for c in calls), calls)
+        archive = os.path.join(self.inp, item)
+        self.assertIn(f"materialise --volume 1 --out {os.path.join(work, 'uac-stage', item)} --select * {archive} TMPDIR={work}", calls)
+        self.assertIn(f"materialise --volume 2 --out {os.path.join(work, 'uac-stage', item, '[uac]')} "
+                      f"--select bodyfile/* {archive} TMPDIR={work}", calls)
+        # a rerun skips the collection without identifying it again
+        os.remove(self.calls)
+        code, s = self.run_batch("log2timeline")
+        self.assertEqual((code, s["processed"], s["skipped"]), (0, 0, 1))
+        with open(self.calls) as fh:
+            self.assertNotIn(item, fh.read())
+        # and psort renders its timeline beside the storage file
+        code, s = self.run_batch("psort", PLASO_PSORT_INPUT_DIR=self.out, PLASO_PSORT_OUT_DIR=self.out)
+        self.assertEqual(code, 0, s)
+        self.assertTrue(os.path.isfile(os.path.join(self.out, item, "timeline.jsonl")))
+
+    def test_log2timeline_uac_parsers_override(self):
+        self._uac_fixture()
+        code, _ = self.run_batch("log2timeline", PLASO_LOG2TIMELINE_UAC_PARSERS="linux",
+                                 PLASO_LOG2TIMELINE_PARSERS="win7")
+        self.assertEqual(code, 0)
+        with open(self.l2t_argv) as fh:
+            argv = fh.read().split("\n")
+        self.assertEqual(argv[argv.index("--parsers") + 1], "linux")
+
+    def test_log2timeline_unreadable_collection_fails_the_item(self):
+        # identify confirmed it, but materialise cannot read it: a failed item
+        # (the batch carries on), and no stage is left behind
+        self._uac_fixture()
+        body = STUB_GOMOUNT.replace('materialise)\n', 'materialise)\n  echo \'{"status":"partial","processed":0,"failed":1,"records":0,"failures":[{"item":"x","error":"uac: truncated"}],"exit":3}\'; exit 3\n', 1)
+        with open(os.path.join(self.bin, "gomount"), "w") as fh:
+            fh.write(body)
+        code, s = self.run_batch("log2timeline")
+        self.assertEqual((code, s["status"], s["failed"]), (1, "nothing", 1), s)
+        self.assertIn("truncated", s["failures"][0]["error"])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "work", "uac-stage")))
 
     def test_partial_and_nothing(self):
         os.makedirs(os.path.join(self.inp, "good"))

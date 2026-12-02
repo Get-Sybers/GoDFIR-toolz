@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+- **UAC collections in the `plaso` and `signatures` lanes (`plaso v0.3.0`,
+  `signatures v0.3.0`).** Both tools now read the archive the Unix-like
+  Artifacts Collector writes (`uac-<host>-<os>-<ts>.tar.gz`, `.tar` or
+  `.zip`) directly, the way `godaemonhunter` already does. An archive is a
+  candidate by name and a collection only when `gomount identify` confirms
+  it by content (a volume of fstype `uac`). A zip or tar of anything else is
+  skipped and said so on stderr. A collection that already has output is
+  not identified again, except under `FORCE`, so a rerun never re-decompresses
+  it just to skip it. Every gomount child gets `TMPDIR=<WORK_DIR>`, because a
+  gzip'd collection is spooled there.
+  - **`plaso`**: `log2timeline` stages a collection's host root (volume 1,
+    `[root]/`, every file at its own path and mtime) and UAC's bodyfile
+    (volume 2, into the stage's `[uac]/`) under `<WORK_DIR>/uac-stage/<item>/`
+    with the baked gomount (`GOMOUNT_VERSION=0.4.0`, new in this image). It
+    timelines that with the new `PLASO_LOG2TIMELINE_UAC_PARSERS` (default
+    `linux,macos,bodyfile,!filestat`: the bodyfile carries the host's real
+    file-system times, and `filestat` would report the staging run's change
+    and birth times), then removes the stage. The stage root is the host
+    root, so preprocessing finds the OS, hostname and timezone.
+  - **`plaso` storage file named after its folder.** `log2timeline` wrote
+    `<item>/<stem>.plaso` (`disk.E01/disk.plaso`), so psort, which co-locates
+    only `<item>/<item>.plaso`, rendered every image's timeline into a second
+    folder (`disk.E01_disk/`). The storage file is now `<item>/<item>.plaso`,
+    and a rerun removes an earlier run's storage file whatever it was named.
+    An `<item>_<stem>/` folder an older run left behind is not touched.
+  - **`plaso`'s `log2timeline` and `psort` keep their own log beside the
+    item.** Plaso defaults `--logfile` to `./<tool>-<ts>.log.gz`, and the
+    container's working directory is the read-only rootfs, which is the
+    failure `image_export` already had fixed. Both now pass
+    `--logfile <item>/<tool>-plaso.log`; log2timeline's workers log beside
+    it as `Worker_<n>_log2timeline-plaso.log`. A UAC collection's file-backed
+    events carry `display_name` `OS:<WORK_DIR>/uac-stage/<item>/<host path>`,
+    now stated in the contract for consumers that map it to a host path.
+  - **`plaso` builds again: `PLASO_VERSION` `20260928` → `20261027`.** The
+    pinned `20260928` is not a tag of log2timeline/plaso (`git ls-remote
+    --tags`), so the image could not be rebuilt; `20261027` is the newest
+    release tag.
+  - **`signatures`**: the `scan` sub-tool streams a collection's `[root]/`
+    tree through goyara like an image's volume, hits under
+    `yara/<archive>/scan.jsonl` (signatures-entry `TOOL_VERSION` 0.4.0).
+  - **`godfir_plaso`**: `godfir_plaso_uac_dir` (a log2timeline run over the
+    UAC tree), `godfir_plaso_uac_parsers`, and `godfir_plaso_work_dir`
+    (disk-backed `/work` per run, required with the UAC tree). Every source
+    tree, the primary included, now gets a run only when it exists on disk,
+    and a lane with none notes it and stops. **`godfir_signatures`**:
+    `godfir_signatures_uac_dir` (a `scan:uac` run on `<work_dir>/scan-uac`).
+    Both molecules cover the UAC run; the plaso one also covers the work-dir
+    assert. `images.yml` (both copies) records `release: v0.3.0` for both and
+    drops their digests, re-recorded once Build & Push publishes the new
+    tags. Collections 0.2.9.
+
 - **`byakugan v0.2.6` content digest recorded.** Build & Push published
   `ghcr.io/get-sybers/godfir-toolz/byakugan:v0.2.6` from #130's Dockerfile; both
   `images.yml` copies now record its index digest

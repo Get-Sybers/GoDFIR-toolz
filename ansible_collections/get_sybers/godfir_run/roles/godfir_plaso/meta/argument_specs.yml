@@ -5,14 +5,15 @@ argument_specs:
     description:
       - >-
         Declare one log2timeline run per present source tree (the primary input
-        plus the optional VM and loose trees) and a final psort render, then
-        delegate to godfir_run. Per-image failures are tolerated (gate on output).
-        Evidence discovery is the caller's.
+        and the optional VM, loose and UAC trees; a tree absent on disk is
+        skipped) and a final psort render, then delegate to godfir_run.
+        Per-image failures are tolerated (gate on output). Evidence discovery is
+        the caller's.
     options:
       godfir_plaso_input_dir:
         type: str
         required: true
-        description: "The primary source tree (e.g. disk images), mounted read-only at /input."
+        description: "The primary source tree (e.g. disk images), mounted read-only at /input; processed when it exists."
       godfir_plaso_out_dir:
         type: str
         required: true
@@ -25,6 +26,26 @@ argument_specs:
         type: str
         required: false
         description: "Optional loose-artefact tree; processed when it exists."
+      godfir_plaso_uac_dir:
+        type: str
+        required: false
+        description: >-
+          Optional UAC collection tree (the .tar.gz/.tar/.zip the Unix-like
+          Artifacts Collector writes); processed when it exists. The image
+          confirms each collection with gomount identify, stages its host root
+          and bodyfile under /work and timelines that. Needs godfir_plaso_work_dir.
+      godfir_plaso_work_dir:
+        type: str
+        required: false
+        description: >-
+          Disk-backed scratch bound at /work for every run (plaso's temporary
+          directory; for a UAC collection its staged host root and gomount's
+          spool too). Empty = the run's /work tmpfs. Required when the UAC tree
+          is present.
+      godfir_plaso_uac_parsers:
+        type: str
+        required: false
+        description: "Parser expression for a UAC collection; empty = the image's default (linux,macos,bodyfile,!filestat)."
       godfir_plaso_contract:
         type: str
         required: false

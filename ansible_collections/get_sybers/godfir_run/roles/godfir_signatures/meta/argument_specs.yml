@@ -16,7 +16,10 @@ argument_specs:
       godfir_signatures_work_dir:
         type: str
         required: false
-        description: "Disk-backed scratch bound at /work for the image-reading runs (required when hayabusa or scan is selected)."
+        description: >-
+          Disk-backed scratch bound at /work for the image-reading runs, where a
+          gzip'd UAC collection is spooled too (required when hayabusa or scan is
+          selected).
       godfir_signatures_files_dir:
         type: str
         required: false
@@ -41,6 +44,10 @@ argument_specs:
         type: str
         required: false
         description: "VM-export tree (hayabusa + scan), read-only; empty/absent = skipped."
+      godfir_signatures_uac_dir:
+        type: str
+        required: false
+        description: "UAC collection tree (scan: each collection's [root]/ tree, confirmed by gomount identify), read-only; empty/absent = skipped."
       godfir_signatures_lanes:
         type: list
         elements: str

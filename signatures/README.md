@@ -21,7 +21,8 @@ block and prints one JSON summary line.
 signatures-entry yara       staged trees   -> YARA hits per target
 signatures-entry suricata   captures       -> EVE JSON per capture
 signatures-entry hayabusa   .evtx trees    -> sigma detections per tree
-signatures-entry scan       disk images    -> gomount stream | goyara hits per image
+signatures-entry scan       disk images,   -> gomount stream | goyara hits per image
+                            UAC collections   (per collection: its host's files)
 ```
 
 ## Input
@@ -32,7 +33,14 @@ Each sub-tool walks its own `SIGNATURES_<SUBTOOL>_INPUT_DIR` (default
 - `yara`: every immediate child of the input root (a staged tree or a single file) is one scan target, scanned recursively.
 - `suricata`: every `*.pcap`/`*.pcapng`/`*.cap` anywhere under the tree is one item.
 - `hayabusa`: every immediate subdirectory holding `.evtx` files (anywhere below it) is one item; when the root itself holds `.evtx` files directly, the root is the single item.
-- `scan`: every disk image (`.E01 .Ex01 .raw .dd .img .vmdk .vhd .vhdx .001 .bin`) is one item.
+- `scan`: every disk image (`.E01 .Ex01 .raw .dd .img .vmdk .vhd .vhdx .001 .bin`) is one item, and so is
+  every **UAC collection**: the `.tar.gz`/`.tgz`/`.tar`/`.zip` the
+  [Unix-like Artifacts Collector](https://github.com/tclahr/uac) writes, confirmed by
+  `gomount identify` (a volume of fstype `uac`). gomount reads its `[root]/` tree, the host's
+  files, as the root volume, so it streams through goyara exactly like an image's. A zip or tar
+  of anything else is skipped (and said so on stderr). A collection whose `scan.jsonl` already
+  exists is taken without a second identify, except under `FORCE`. Every gomount child gets
+  `TMPDIR=<WORK_DIR>`: a gzip'd collection is decompressed into a spool there.
 
 ## Env
 
@@ -100,7 +108,7 @@ image, which would abort the scan on an unreadable `.evtx`).
 |---|---|---|
 | `SIGNATURES_SCAN_RULES` | `/opt/dxdfir/yara-rules/detectraptor/detectraptor.yar` | goyara's ruleset (`--rules`) |
 | `SIGNATURES_SCAN_FILTER` | *(empty)* | gomount `--filter` glob over the volume paths to stream; empty = every file |
-| `SIGNATURES_SCAN_VOLUME` | `0` | 1-based NTFS volume to stream; `0` = the largest |
+| `SIGNATURES_SCAN_VOLUME` | `0` | 1-based volume to stream; `0` = gomount's choice (a disk image's largest NTFS volume; a UAC collection's `[root]`) |
 | `SIGNATURES_SCAN_MAX_BYTES` | `33554432` | goyara's per-file scan cap in bytes |
 
 Each image runs `gomount stream [--filter …] [--volume N] <image> | goyara

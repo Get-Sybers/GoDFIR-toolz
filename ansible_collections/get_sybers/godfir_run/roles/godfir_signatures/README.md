@@ -10,8 +10,12 @@ empty or absent on disk is skipped.
 - **suricata** — the PCAP tree.
 - **hayabusa** — the loose event-log tree and, on the image, the disk-image and
   VM trees (event logs pulled by the baked gomount into `/work`).
-- **scan** — every disk image of the disk-image and VM trees, streamed through
-  gomount into goyara.
+- **scan** — every disk image of the disk-image and VM trees, and every UAC
+  collection of the UAC tree (`godfir_signatures_uac_dir`: the
+  `.tar.gz`/`.tar`/`.zip` the Unix-like Artifacts Collector writes, confirmed
+  by `gomount identify`), streamed through gomount into goyara. A collection
+  streams its `[root]/` tree, the host's files, into `yara/<archive>/scan.jsonl`;
+  a gzip'd one is spooled on the run's `/work` (`godfir_signatures_work_dir`).
 
 Exits 1/3 are tolerated (`godfir_run_require_no_failures: false`; gate on output).
 The lane takes the evidence-tree paths and the output/scratch roots as inputs —

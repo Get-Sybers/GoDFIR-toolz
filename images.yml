@@ -5,8 +5,7 @@ namespace: get-sybers
 images:
   # ---- pipeline images (repo-root context)
   - name: signatures
-    release: v0.2.2
-    digest: sha256:04e7209204a0aa936425c24261fc841ba2b631bd66a7a8152abcfb71c5e2bdd0
+    release: v0.3.0
     aliases: [yara, suricata, hayabusa]
   - name: byakugan
     release: v0.2.6
@@ -24,8 +23,7 @@ images:
     env_args: [ANAMNESIS_REF, MEMPROCFS_VERSION, MEMPROCFS_SHA256]
     aliases: [memory]
   - name: plaso
-    release: v0.2.2
-    digest: sha256:356ee524290bb90abd8afe0f77a884b3a9c4f25fbf6bd5363efa3239e84abf24
+    release: v0.3.0
     aliases: [log2timeline, psort]
 
   # ---- the Windows Go parsers: one image (FROM scratch; gowindowlicker and

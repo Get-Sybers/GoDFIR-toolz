@@ -6,7 +6,8 @@ godfir_signatures_contract: "{{ role_path }}/files/contract.yml"
 # REQUIRED outputs, passed by the caller:
 godfir_signatures_out_dir: ""   # output root: yara/, suricata/, hayabusa/ subtrees land here
 # disk-backed scratch bound at /work for the image-reading runs (hayabusa and
-# scan over the disk-image and VM trees); required when those sub-tools run
+# scan over the disk-image, VM and UAC trees — a gzip'd collection is spooled
+# there); required when those sub-tools run
 godfir_signatures_work_dir: ""
 
 # evidence trees, passed by the caller (discovery lives in the consumer). A tree
@@ -17,6 +18,10 @@ godfir_signatures_pcap_dir: ""
 godfir_signatures_evtx_dir: ""
 godfir_signatures_disk_dir: ""
 godfir_signatures_vm_dir: ""
+# UAC collections (uac-<host>-<os>-<ts>.tar.gz|.tar|.zip, the Unix-like
+# Artifacts Collector's archive of a host): the scan sub-tool streams each
+# collection's [root]/ tree, the host's files, like a disk image's volume
+godfir_signatures_uac_dir: ""
 
 # empty = all four sub-tools (yara / suricata / hayabusa / scan)
 godfir_signatures_lanes: []

@@ -1,14 +1,29 @@
 # syntax=docker/dockerfile:1
 # get-sybers/plaso — Plaso at a pinned upstream git tag (libyal built from source)
-# behind the plaso-entry dispatcher. Shape B; declared deviations python=true,
-# shell=true (sh/dash for the console-script wrappers; bash removed).
+# behind the plaso-entry dispatcher, with gomount baked in to read UAC
+# collections. Shape B; declared deviations python=true, shell=true (sh/dash
+# for the console-script wrappers; bash removed).
 # Dispatch semantics, env blocks and run docs: README.md.
 ARG BASE=python:3.14-slim
-ARG PLASO_VERSION=20260928
+# an upstream release tag that exists (git ls-remote --tags
+# https://github.com/log2timeline/plaso): the build fetches exactly this ref
+ARG PLASO_VERSION=20261027
+ARG GO_IMAGE=golang:1.27-trixie
+ARG GOMOUNT_VERSION=0.4.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.2
+ARG GODFIR_RELEASE=v0.3.0
+
+# gomount: imported from its published module at build time
+# (github.com/Get-Sybers/gomount), static (CGO off). log2timeline reads a UAC
+# collection through it: identify confirms the archive, materialise stages the
+# host's [root]/ tree and the collector's bodyfile under the work dir.
+FROM ${GO_IMAGE} AS gomount-build
+ARG GOMOUNT_VERSION
+ENV GOTOOLCHAIN=auto CGO_ENABLED=0
+RUN go install -trimpath -ldflags="-s -w -X main.version=${GOMOUNT_VERSION}" \
+      github.com/Get-Sybers/gomount@v${GOMOUNT_VERSION}
 
 FROM ${BASE} AS wheels
 ARG PLASO_VERSION
@@ -16,7 +31,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends build-essential pkg-config \
         zlib1g-dev libssl-dev libfuse3-dev git; \
-    # the upstream git tag, not PyPI: upstream tags (20260928) run ahead of
+    # the upstream git tag, not PyPI: upstream tags (20261027) run ahead of
     # the PyPI release train; the tag is the pin, dependencies still resolve
     # from PyPI as wheels
     pip wheel --no-cache-dir --wheel-dir /wheels "plaso @ git+https://github.com/log2timeline/plaso@${PLASO_VERSION}"
@@ -52,8 +67,12 @@ RUN set -eux; \
     rm -rf /tmp/ansible \
            /etc/ansible /root/.ansible /tmp/hardening \
            /bin/bash /usr/bin/bash /bin/rbash /usr/bin/rbash /usr/bin/bashbug
-# build-stage sanity gate: the dispatcher answers --version and plaso's tools load
-RUN python3 /opt/dxdfir/plaso-entry.py --version && log2timeline --version
+# the static gomount, copied in after hardening like the other images bake it
+COPY --from=gomount-build /go/bin/gomount /usr/local/bin/gomount
+# build-stage sanity gate: the dispatcher answers --version, plaso's tools load,
+# and gomount runs (no arguments: its usage, exit 1 — a panic exits otherwise)
+RUN python3 /opt/dxdfir/plaso-entry.py --version && log2timeline --version \
+    && { gomount >/dev/null 2>&1; test $? -eq 1; }
 
 FROM scratch
 COPY --from=hardened / /
@@ -62,12 +81,13 @@ ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
 ARG DFIR_UID=2000
 ARG DFIR_GID=2000
 ARG PLASO_VERSION
+ARG GOMOUNT_VERSION
 ARG GODFIR_REVISION
 ARG GODFIR_RELEASE
 USER ${DFIR_UID}:${DFIR_GID}
 ENTRYPOINT ["python3", "/opt/dxdfir/plaso-entry.py"]
 LABEL org.opencontainers.image.title="get-sybers/plaso" \
-      org.opencontainers.image.description="Plaso (pinned upstream git tag, libyal from source) behind a multi-tool dispatcher: plaso-entry log2timeline|psort|image_export self-orchestrates that sub-tool from its env block, one output folder per item, one JSON summary line. Hardened: uid0 renamed+locked, no ansible/apt/pip/sudo/setuid, runs as uid 2000; python and sh kept (declared)." \
+      org.opencontainers.image.description="Plaso (pinned upstream git tag, libyal from source) behind a multi-tool dispatcher: plaso-entry log2timeline|psort|image_export self-orchestrates that sub-tool from its env block, one output folder per item, one JSON summary line; log2timeline reads disk images, staged trees and UAC collections (through the baked gomount). Hardened: uid0 renamed+locked, no ansible/apt/pip/sudo/setuid, runs as uid 2000; python and sh kept (declared)." \
       org.opencontainers.image.source="https://github.com/Get-Sybers/GoDFIR-toolz" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${PLASO_VERSION}" \
@@ -76,4 +96,5 @@ LABEL org.opencontainers.image.title="get-sybers/plaso" \
       com.get-sybers.hardened="true" \
       com.get-sybers.contract="1" \
       com.get-sybers.godfir-release="${GODFIR_RELEASE}" \
-      com.get-sybers.upstream="https://github.com/log2timeline/plaso"
+      com.get-sybers.upstream="https://github.com/log2timeline/plaso" \
+      com.get-sybers.gomount.version="${GOMOUNT_VERSION}"
