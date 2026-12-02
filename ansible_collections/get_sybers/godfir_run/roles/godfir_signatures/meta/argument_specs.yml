@@ -4,7 +4,7 @@ argument_specs:
     short_description: "Run the get-sybers/signatures sub-tools over the evidence trees."
     description:
       - >-
-        Declare one run per selected sub-tool (yara/suricata/hayabusa/scan) and
+        Declare one run per selected sub-tool (yara/suricata/hayabusa/scan/zircolite) and
         present evidence tree, then delegate to godfir_run. Exits 1/3 are tolerated
         (gate on output). Every evidence tree is optional — a tree left empty or
         absent on disk is skipped. Evidence discovery is the caller's.
@@ -12,14 +12,15 @@ argument_specs:
       godfir_signatures_out_dir:
         type: str
         required: true
-        description: "Output root; the yara/, suricata/, hayabusa/ subtrees land here."
+        description: "Output root; the yara/, suricata/, hayabusa/, zircolite/ subtrees land here."
       godfir_signatures_work_dir:
         type: str
         required: false
         description: >-
           Disk-backed scratch bound at /work for the image-reading runs, where a
-          gzip'd UAC collection is spooled too (required when hayabusa or scan is
-          selected).
+          gzip'd UAC collection is spooled too, and for every zircolite run
+          (its working databases and rule cache); required when hayabusa, scan
+          or zircolite is selected.
       godfir_signatures_files_dir:
         type: str
         required: false
@@ -35,25 +36,41 @@ argument_specs:
       godfir_signatures_evtx_dir:
         type: str
         required: false
-        description: "Loose event-log tree (hayabusa), read-only; empty/absent = skipped."
+        description: "Loose event-log tree (hayabusa + zircolite), read-only; empty/absent = skipped."
+      godfir_signatures_linux_dir:
+        type: str
+        required: false
+        description: >-
+          Linux hosts tree, one folder per host (loose logs or a root tree):
+          zircolite over auditd and Sysmon for Linux; read-only; empty/absent = skipped.
       godfir_signatures_disk_dir:
         type: str
         required: false
-        description: "Disk-image tree (hayabusa + scan), read-only; empty/absent = skipped."
+        description: "Disk-image tree (hayabusa + zircolite + scan), read-only; empty/absent = skipped."
       godfir_signatures_vm_dir:
         type: str
         required: false
-        description: "VM-export tree (hayabusa + scan), read-only; empty/absent = skipped."
+        description: "VM-export tree (hayabusa + zircolite + scan), read-only; empty/absent = skipped."
       godfir_signatures_uac_dir:
         type: str
         required: false
-        description: "UAC collection tree (scan: each collection's [root]/ tree, confirmed by gomount identify), read-only; empty/absent = skipped."
+        description: >-
+          UAC collection tree (scan over each collection's [root]/ tree,
+          zircolite over its auditd and syslog files; confirmed by gomount
+          identify), read-only; empty/absent = skipped.
+      godfir_signatures_daemonhunter_dir:
+        type: str
+        required: false
+        description: >-
+          godaemonhunter's output root (<sub-tool>/<asset>.jsonl): zircolite's
+          records mode runs SigmaHQ, fitted onto the parsers' records, over it
+          into <out_dir>/zircolite-daemonhunter/; read-only; empty/absent = skipped.
       godfir_signatures_lanes:
         type: list
         elements: str
         required: false
         default: []
-        description: "Sub-tools to run (subset of yara/suricata/hayabusa/scan); empty = all four."
+        description: "Sub-tools to run (subset of yara/suricata/hayabusa/scan/zircolite); empty = all five."
       godfir_signatures_yara_sources:
         type: list
         elements: str
@@ -72,6 +89,18 @@ argument_specs:
         type: str
         required: false
         description: "Operator Sigma rules directory mounted ro; empty = the baked set."
+      godfir_signatures_zircolite_rules:
+        type: str
+        required: false
+        description: >-
+          Operator Zircolite ruleset mounted ro (a Zircolite JSON ruleset, or a
+          Sigma YAML rule or directory Zircolite converts), used for every log
+          family; empty = the baked Windows and Linux rulesets.
+      godfir_signatures_zircolite_min_level:
+        type: str
+        required: false
+        choices: ['', informational, low, medium, high, critical]
+        description: "Zircolite --min-level; empty = every level."
       godfir_signatures_suricata_set:
         type: str
         required: false

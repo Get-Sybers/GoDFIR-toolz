@@ -5,9 +5,8 @@ namespace: get-sybers
 images:
   # ---- pipeline images (repo-root context)
   - name: signatures
-    release: v0.3.0
-    digest: sha256:93e2138ed739fd9c6abe2c12d2fa4a05fe0980d11265b95d6652ea6d406119b4
-    aliases: [yara, suricata, hayabusa]
+    release: v0.4.0
+    aliases: [yara, suricata, hayabusa, zircolite]
   - name: byakugan
     release: v0.2.6
     digest: sha256:870377124f9e995971a5924dcfaca638f9dd665e7f0955458618bb4edfabac03

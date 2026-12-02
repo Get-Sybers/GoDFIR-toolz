@@ -2,6 +2,88 @@
 
 ## Unreleased
 
+- **Zircolite in the detection lane (`signatures v0.4.0`).** The image bakes
+  the pinned [Zircolite](https://github.com/wagga40/Zircolite) `4.10.2`
+  standalone bundle (LGPL-3.0-or-later; `ZIRCOLITE_VERSION` + `ZC_SHA_*`,
+  sha256-verified against the release's `SHA256SUMS`, its version and the two
+  default rulesets checked at build) under `/opt/dxdfir/zircolite`, behind a
+  new `zircolite` sub-tool (signatures-entry `TOOL_VERSION` 0.5.0). It runs
+  Sigma over every host it can read: an item is each immediate subdirectory
+  holding a log Zircolite reads, and each disk image and UAC collection
+  directly under the input (their logs pulled by the baked gomount into
+  `<WORK_DIR>` while it runs).
+  - **Coverage.** Windows `.evtx` with `rules_windows_merged.json` (SigmaHQ,
+    4529 rules); Linux auditd (`audit.log*`, `--auditd-input --timefield
+    timestamp`) and Sysmon for Linux (`syslog*`/`messages*`,
+    `--sysmon-linux-input`) with `rules_linux.json` (SigmaHQ, 217 rules), both
+    DRL-1.1. A Linux root tree's logs are read under its `var/log`. **macOS has
+    no Zircolite parser or ruleset** (SigmaHQ's macOS rules need EDR
+    telemetry a disk image or UAC collection does not hold): a Mac is an
+    item with no detections, and `scan` still runs YARA over its files.
+  - **Output.** `<OUT_DIR>/<item>/zircolite.jsonl`: Zircolite's
+    detections-scope timeline rows plus `LogType` (`evtx`, `auditd`,
+    `sysmon_linux`). Zircolite runs with `--nolog` from `<WORK_DIR>`, with
+    `TMPDIR` and `ZIRCOLITE_CACHE_DIR` there (the rootfs is read-only).
+  - **Variables.** `SIGNATURES_ZIRCOLITE_WINDOWS_RULESET`, `_LINUX_RULESET`,
+    `_RULES` (an operator Zircolite JSON ruleset or Sigma YAML rule or
+    directory, for every family) and `_MIN_LEVEL` (a bad level is a config
+    error), plus the reserved ones.
+  - **Image.** The bundle's byte-identical second copies of `rules/` and
+    `gui/` under `_internal/` are dropped (the build diffs them first),
+    and the bundle is root-owned (unzip kept the archive's uid 1000). The
+    image is ~300 MB larger (Zircolite's embedded runtime and DuckDB).
+    `zircolite` is a pass-through tool too; it runs from `$TMPDIR`, since it
+    writes its log into its working directory.
+  - **Records mode: Sigma over the Go parsers' records.**
+    `SIGNATURES_ZIRCOLITE_SOURCE=records` runs Zircolite over what the Go
+    parsers already emitted (godaemonhunter's flat
+    `<sub-tool>/<asset>.jsonl`), one item per evidence asset, so a host is
+    detected on its raw logs, its parsed records, or both. Signatures
+    parses no log for it: a new build stage fetches SigmaHQ at the commit
+    the bundle's rulesets come from (`SIGMA_COMMIT`) and
+    `signatures/sigma_records.py` (pinned pySigma 2.1.2 and SQLite backend
+    2.3.0, `sigma_records.requirements.txt`) fits the rules onto each record
+    shape's native fields through a processing pipeline, one ruleset per
+    target plus the `records.json` manifest the sub-tool reads:
+    `auditd_exec` (122 `process_creation` rules over `goauditd`'s execve
+    events), `linux_command` (13, over sudo/cron command lines and shell
+    history), `linux_sudo` (1), `linux_keyword_syslog`/`_journal` (26
+    keyword rules, routed to the daemon by the rule's service) and
+    `macos_command` (7, over shell history). A Mac is an asset with
+    `golaunchd` or `gofsevents` records. A rule needing a field the records
+    lack is dropped, never half-matched. Rows carry the target as `LogType`
+    and the sub-tool as `Parser`. `SIGNATURES_ZIRCOLITE_RECORDS_RULES`
+    points at another converted set; the operator `_RULES` stays raw
+    mode's. The coverage notes no longer claim the macOS rules need an
+    EDR: they need process and file-creation records, which wait on Go
+    parsers that emit them for a Mac.
+  - **Fix: `hayabusa` on a disk image with no event logs.** A Linux or Mac
+    disk image failed its `hayabusa` item ("No .evtx files were found",
+    exit 1), so every run over a mixed disk-image tree ended `partial`. An
+    image with no `.evtx` is now an empty timeline, as a no-detection run is.
+  - **Tests.** Unit tests cover discovery, the three families and their
+    flags, a stray `audit.log` outside `var/log`, images and collections,
+    the operator ruleset, `MIN_LEVEL`, the pass-through and the hayabusa
+    fix. `test/contract_test.sh` gains a `zircolite` stage over the `.evtx`
+    fixture and a new synthetic Linux host (`test/fixtures/linux/`) that
+    must detect in all three families, a records-mode stage over
+    godaemonhunter records for a Linux and a macOS asset
+    (`test/fixtures/records/`), plus a bad-`MIN_LEVEL` exit 2.
+  - **`godfir_signatures`**: `zircolite` is a fifth sub-tool (the default
+    set is all five), with one run per present host tree (the evtx tree,
+    the new `godfir_signatures_linux_dir`, and the disk-image, VM and UAC
+    trees) into `<out_dir>/zircolite/`, each on `<work_dir>/zircolite-<tree>`
+    (the work dir is now required when zircolite is selected).
+    `godfir_signatures_zircolite_rules` mounts an operator ruleset under its
+    own name at `/rules/zircolite/`; `godfir_signatures_zircolite_min_level`
+    passes `--min-level`. `godfir_signatures_daemonhunter_dir`
+    (godaemonhunter's output root) adds a `zircolite:daemonhunter` records
+    run into `<out_dir>/zircolite-daemonhunter/` on its own `/work`. The
+    molecule covers the runs, their work dirs, the rules mount, the level
+    and the records run. `images.yml` (both copies) records
+    `release: v0.4.0`, adds the `zircolite` alias and drops the digest until
+    Build & Push publishes the tag. Collections 0.2.10.
+
 - **UAC-release image digests recorded (`plaso v0.3.0`, `signatures v0.3.0`).**
   The two Build & Push runs (46828888891, 46828892511, from main @ `c6b3f92`,
   the #132 merge) published the images to `ghcr.io/get-sybers/godfir-toolz/`;

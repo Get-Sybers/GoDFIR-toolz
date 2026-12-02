@@ -151,6 +151,37 @@ release zip (sha256-verified against the release's published checksums)
 carries the binary (AGPL-3.0) and its bundled Sigma/Hayabusa rules (per-rule
 licences, largely DRL); both stay inside the image at `/opt/dxdfir/hayabusa`.
 
+## Zircolite and its Sigma rulesets — fetched at the `signatures` image build
+
+The pinned [wagga40/Zircolite](https://github.com/wagga40/Zircolite) release
+bundle (`ZIRCOLITE_VERSION`, sha256-verified against the release's
+`SHA256SUMS`) lands in the image at `/opt/dxdfir/zircolite`. Terms are
+layered:
+
+- **Zircolite itself is LGPL-3.0-or-later** (`LICENSE` in the bundle). The
+  standalone bundle also carries its embedded Python runtime and dependencies,
+  each under its own terms, listed in the bundle's `THIRD_PARTY_LICENSES`.
+  Both files stay in the image beside the binary.
+- **The rulesets keep their sources' licences**: there is no single licence
+  for `rules/`. The two the `zircolite` sub-tool runs by default,
+  `rules_windows_merged.json` and `rules_linux.json`, are SigmaHQ rules
+  converted with pySigma, under the
+  [Detection Rule License 1.1](https://github.com/SigmaHQ/Detection-Rule-License).
+  The other community rulesets the bundle ships are selectable by path; each
+  source's licence text is in `rules/licenses/`, and `rules/release-manifest.json`
+  records every file's source, licence and revision. The build keeps both.
+- The build drops only the bundle's manual (`docs/`, `pics/`) and the
+  byte-identical second copies of `rules/` and `gui/` under `_internal/`.
+- **Records mode's rulesets** (`/opt/dxdfir/zircolite/records`) are SigmaHQ
+  rules too, under the same DRL-1.1: a build stage fetches
+  [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) at the commit the
+  bundle's own rulesets come from (`SIGMA_COMMIT`, checked against the
+  fetched tree) and [`signatures/sigma_records.py`](signatures/sigma_records.py)
+  converts them with pySigma (LGPL-2.1, build stage only, not in the image)
+  onto the Go parsers' record fields. SigmaHQ's licence file travels beside
+  them as `LICENSE.SigmaHQ`; each converted rule keeps its title, id, author
+  and references.
+
 ## Elastic detection rules-as-code — the Byakugan engine's own
 
 The rules baked into the `byakugan` image at `/rules` ship with the engine

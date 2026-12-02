@@ -3,7 +3,9 @@
 One hardened image for the whole detection lane: **YARA + Suricata**
 (Debian) **+ Hayabusa** (pinned release zip, sha256-verified at build time —
 `HAYABUSA_VERSION` + `HB_SHA_*` build args; the build asserts the baked binary
-is that version and provides `dfir-timeline`) **+ the gomount→goyara
+is that version and provides `dfir-timeline`) **+ Zircolite** (the pinned
+[Zircolite](https://github.com/wagga40/Zircolite) release bundle, the same way:
+`ZIRCOLITE_VERSION` + `ZC_SHA_*`; the build runs it and checks its rulesets) **+ the gomount→goyara
 userspace NTFS scan pipe** (gomount built from its own top-level module, goyara from this directory's own module;
 [goyara](goyara/README.md) links libyara through cgo and has no image of its
 own). The DetectRaptor YARA merge and the ET Open Suricata ruleset are baked
@@ -23,6 +25,11 @@ signatures-entry suricata   captures       -> EVE JSON per capture
 signatures-entry hayabusa   .evtx trees    -> sigma detections per tree
 signatures-entry scan       disk images,   -> gomount stream | goyara hits per image
                             UAC collections   (per collection: its host's files)
+signatures-entry zircolite  hosts, disk    -> Zircolite Sigma detections per host
+                            images, UAC       (Windows .evtx, Linux auditd and
+                            collections        Sysmon for Linux)
+                            or Go parser   -> per asset, SigmaHQ fitted onto the
+                            records           records (SOURCE=records)
 ```
 
 ## Input
@@ -41,6 +48,16 @@ Each sub-tool walks its own `SIGNATURES_<SUBTOOL>_INPUT_DIR` (default
   of anything else is skipped (and said so on stderr). A collection whose `scan.jsonl` already
   exists is taken without a second identify, except under `FORCE`. Every gomount child gets
   `TMPDIR=<WORK_DIR>`: a gzip'd collection is decompressed into a spool there.
+- `zircolite` (records mode: see below, one item per evidence asset of a Go
+  parser output root): one item per **host**: every immediate subdirectory holding a log Zircolite
+  reads (Windows `*.evtx`; Linux auditd `audit.log*`; Sysmon for Linux in `syslog*` or
+  `messages*`), plus every disk image and every UAC collection (confirmed as `scan` does)
+  directly under the root; when the root itself holds such a log directly, the root is the
+  single item. A Linux root tree's logs are read under its `var/log`, so a stray
+  `audit.log` elsewhere in the tree is not the host's. For an image or a collection the
+  baked gomount pulls the Windows event logs (`--set winevt`) and the Linux
+  `var/log/audit/*`, `var/log/syslog*` and `var/log/messages*` into `<WORK_DIR>`; the
+  scratch goes when the item ends.
 
 ## Env
 
@@ -98,7 +115,84 @@ Each item runs `hayabusa dfir-timeline --directory <item> --output
 --utc --quiet --quiet-errors --rules <rules>` from the baked hayabusa home
 (`dfir-timeline` is hayabusa 4's one timeline command; `--quiet-errors` keeps
 hayabusa from saving an error log under its home's `logs/`, read-only in the
-image, which would abort the scan on an unreadable `.evtx`).
+image, which would abort the scan on an unreadable `.evtx`). An image with no
+`.evtx` (a Linux or Mac disk) is an empty timeline, not a failure: hayabusa
+is not run (it exits 1 on a tree with no `.evtx`).
+
+`zircolite` — `SIGNATURES_ZIRCOLITE_INPUT_DIR`, `SIGNATURES_ZIRCOLITE_OUT_DIR`,
+`SIGNATURES_ZIRCOLITE_WORK_DIR`, `SIGNATURES_ZIRCOLITE_FORCE`,
+`SIGNATURES_ZIRCOLITE_FORMAT`, `SIGNATURES_ZIRCOLITE_ARGS`,
+`SIGNATURES_ZIRCOLITE_LOG_LEVEL`, and:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIGNATURES_ZIRCOLITE_SOURCE` | `raw` | `raw`: the logs themselves, read by Zircolite's own parsers; `records`: what the Go parsers already emitted (below); anything else is a config error |
+| `SIGNATURES_ZIRCOLITE_RECORDS_RULES` | `/opt/dxdfir/zircolite/records` | records mode: the rulesets and `records.json` manifest `sigma_records.py` writes; a mounted directory it built from other Sigma overrides the baked one |
+| `SIGNATURES_ZIRCOLITE_WINDOWS_RULESET` | `/opt/dxdfir/zircolite/rules/rules_windows_merged.json` | the ruleset for `.evtx`: Zircolite's default (SigmaHQ, Sysmon and the generic Windows channels); any `rules_*_windows_*.json` the bundle ships, or a mounted one |
+| `SIGNATURES_ZIRCOLITE_LINUX_RULESET` | `/opt/dxdfir/zircolite/rules/rules_linux.json` | the ruleset for auditd and Sysmon for Linux (SigmaHQ) |
+| `SIGNATURES_ZIRCOLITE_RULES` | *(empty)* | a mounted operator ruleset (a Zircolite JSON ruleset, or a Sigma YAML rule or directory Zircolite converts) used for every log family instead of the two above |
+| `SIGNATURES_ZIRCOLITE_MIN_LEVEL` | *(empty)* | load only rules at this level and above (`--min-level`): `informational\|low\|medium\|high\|critical`; empty = every level; anything else is a config error |
+
+Each log family present on the host runs with its ruleset, one run per file
+glob: `Zircolite --events <tree> [--auditd-input --timefield timestamp |
+--sysmon-linux-input] [--file-pattern <glob>] --ruleset <rules> --timeline
+<WORK_DIR>/.zircolite-<family>-<n>.jsonl --timeline-scope detections --nolog
+-q [--min-level <level>]`, from `<WORK_DIR>` with `TMPDIR` and
+`ZIRCOLITE_CACHE_DIR` there (the image is read-only). `--nolog` keeps Zircolite
+from writing its own log and `detected_events.json`; the detections-scope
+timeline is copied into the item's `zircolite.jsonl` and removed. Zircolite's
+exit 0 covers a run with and without detections; any other exit fails the
+item. A host with no log Zircolite reads is an empty result, not a failure.
+
+**Records mode** (`SIGNATURES_ZIRCOLITE_SOURCE=records`) runs the same kind
+of Sigma over what the Go parsers already emitted, so a host is detected on
+whether its raw logs or its parsed records are at hand, or both. The input is
+a parser output root in the Go lanes' flat layout,
+`<INPUT_DIR>/<sub-tool>/<asset>.jsonl` (godaemonhunter's); every evidence
+asset a target's parser wrote records for is one item, a Mac when `golaunchd`
+or `gofsevents` wrote records for it, else Linux. Nothing here parses a log:
+the parsers do, in their own native field names, and the rules are fitted to
+them at image build by [`sigma_records.py`](sigma_records.py). It converts
+SigmaHQ, at the revision the bundle's own rulesets come from
+(`SIGMA_COMMIT`), with pySigma's SQLite backend through one processing
+pipeline per record shape. The pipeline maps the rule's fields onto the
+record's (`Image` → `Exe`, `CommandLine` → `Proctitle`, …) and adds the
+record-type condition. A rule needing a field the records do not carry is
+dropped rather than half-matched, even when that field sits only in a filter.
+It writes one ruleset per target and `records.json`:
+
+| Target | Platform | Records (parser) | SigmaHQ rules |
+|---|---|---|---|
+| `auditd_exec` | Linux | execve events (`goauditd`: `Exe`, `Proctitle`, `PID`, `PPID`, `Cwd`) | `process_creation` (122) |
+| `linux_command` | Linux | sudo and cron command lines (`gosyslog`, `gojournal`), shell history (`goshell`) | `process_creation` reading only the command line (13) |
+| `linux_sudo` | Linux | typed sudo lines (`gosyslog`, `gojournal`) | `service: sudo` (1) |
+| `linux_keyword_syslog` / `_journal` | Linux | syslog lines and journal entries, routed by the rule's service to the daemon's `Ident` / `Identifier` | keyword rules (26), over Zircolite's full-text column |
+| `macos_command` | macOS | shell history (`goshell`) | `process_creation` reading only the command line (7) |
+
+Each target runs once per parser it reads: `Zircolite --events
+<INPUT_DIR>/<sub-tool> --jsonl --file-pattern <asset>.jsonl --timefield
+EventTime --ruleset <target ruleset>` (then the timeline flags above), and
+each row carries `LogType` (the target) and `Parser` (the sub-tool). The
+operator `SIGNATURES_ZIRCOLITE_RULES` is raw mode's: in records mode it is a
+config error, and other Sigma is fitted by running `sigma_records.py` over it
+and mounting the result as `SIGNATURES_ZIRCOLITE_RECORDS_RULES`.
+
+**Coverage across Windows, Linux and macOS.**
+
+| Platform | Raw mode (Zircolite's parsers, its own rulesets) | Records mode (the Go parsers' records, SigmaHQ fitted at build) |
+|---|---|---|
+| Windows | `.evtx` (Security, System, Sysmon, PowerShell, …): `rules_windows_merged.json` | not yet |
+| Linux | auditd (`audit.log*`) and Sysmon for Linux (`syslog*`/`messages*`): `rules_linux.json` | execve events, sudo/cron command lines, shell history, syslog and journal keywords |
+| macOS | none: Zircolite has no macOS parser and its rulesets no macOS rules | shell history |
+
+SigmaHQ's 75 macOS rules are 70 `process_creation` and 5 `file_event`
+rules over `Image`, `CommandLine`, `ParentImage` and `TargetFilename`. Any
+source recording process executions or file creations feeds them, not only
+an EDR: they wait on Go parsers that emit such records for a Mac (processes
+from UAC's `live_response` listings, file creations from FSEvents). Zircolite's
+own rulesets leave macOS out because its rules build has no macOS profile.
+Sysmon for Linux detections need Sysmon for Linux installed on the host; a
+plain syslog yields nothing in raw mode.
 
 `scan` — `SIGNATURES_SCAN_INPUT_DIR`, `SIGNATURES_SCAN_OUT_DIR`,
 `SIGNATURES_SCAN_WORK_DIR`, `SIGNATURES_SCAN_FORCE`, `SIGNATURES_SCAN_FORMAT`,
@@ -128,6 +222,7 @@ exists is skipped on the next run unless `FORCE` is set.
 | `suricata` | `<OUT_DIR>/<item>/eve.json` + suricata's own logs + `suricata.jsonl` (index) — `<item>` drops the capture extension (`cap.pcap` → `cap/`; two captures differing only by extension keep their full names) | EVE lines |
 | `hayabusa` | `<OUT_DIR>/<item>/timeline.jsonl` + `hayabusa.jsonl` (index) | detections |
 | `scan` | `<OUT_DIR>/<item>/scan.jsonl` — goyara's hit records | hits |
+| `zircolite` | `<OUT_DIR>/<item>/zircolite.jsonl` (records mode: one folder per asset) — Zircolite's detections-scope timeline rows (`Timestamp`, `Computer`, `Channel`, `EventID`, `RecordID`, `Level`, `RuleTitle`, `Details`, `ExtraFields`, `RuleID`, `Tactics`, `Techniques`, `SourceFile`) plus `LogType` (raw: `evtx`, `auditd`, `sysmon_linux`; records: the target, plus `Parser`); an auditd row's `Computer` is Zircolite's placeholder (auditd carries no host name) | detections |
 
 stdout is exactly one JSON object: `tool`, `subtool`, `version`, `status`,
 `inputs`, `processed`, `skipped`, `failed`, `records`, `outputs`, `exit`,
@@ -156,22 +251,32 @@ docker run --rm … --tmpfs /var/run/suricata:rw,nosuid,nodev --tmpfs /var/log/s
   -v "$PWD/pcaps:/input:ro" -v "$PWD/out:/output" \
   -e SIGNATURES_SURICATA_SET='HOME_NET=[10.0.0.0/8]' \
   get-sybers/signatures:latest suricata
+docker run --rm … -v "$PWD/hosts:/input:ro" -v "$PWD/out:/output" \
+  -v "$PWD/scratch:/work" -e SIGNATURES_ZIRCOLITE_MIN_LEVEL=medium \
+  get-sybers/signatures:latest zircolite
 ```
 
 Builds with the repo root as context so `COPY hardening/harden.yml`, the
 `gomount/` module and this directory's own modules (`signatures` and `goyara/`) are in reach.
 `test/contract_test.sh` builds the image, runs `yara` over `test/fixtures/`
 (a small staged tree), `suricata` over its capture and `hayabusa` over its
-`.evtx` tree, and asserts the summary line, the exit codes, idempotency, the
-config-error exit and, for `hayabusa`, that `timeline.jsonl` holds the
-detections the summary counts; the unit tests cover every sub-tool's
-discovery and processing with stub tools.
+`.evtx` tree and `zircolite` over that `.evtx` host beside a synthetic Linux
+host (`test/fixtures/linux/`: auditd with a rotation, Sysmon for Linux in
+syslog), and asserts the summary line, the exit codes, idempotency, the
+config-error exits, that `hayabusa`'s `timeline.jsonl` holds the detections
+the summary counts, and that `zircolite` detects in all three log families;
+the unit tests cover every sub-tool's discovery and processing with stub
+tools.
 
 ## argv pass-through (debug only)
 
 `signatures-entry <tool> <args…>` execs `yara`, `suricata`, `hayabusa` (the
-baked `/opt/dxdfir/hayabusa/hayabusa`, by either name), `gomount`, `goyara`,
-`/opt/dxdfir/scan-list.sh` or `sh` verbatim with that tool's exit code;
+baked `/opt/dxdfir/hayabusa/hayabusa`, by either name), `zircolite` (the baked
+`/opt/dxdfir/zircolite/Zircolite`, by either name), `gomount`, `goyara`,
+`/opt/dxdfir/scan-list.sh` or `sh` verbatim with that tool's exit code
+(Zircolite runs from `$TMPDIR`, else `/tmp`, since it writes its log into
+its working directory and the rootfs is read-only; its cache goes there too
+unless `ZIRCOLITE_CACHE_DIR` is set);
 `--version` prints the dispatcher's version and `--print-contract` prints
 `contract.yml`. Any other first argument is a config error (exit 2).
 `/opt/dxdfir/scan-list.sh` is the legacy per-file loop: it reads a mounted

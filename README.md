@@ -100,7 +100,8 @@ byakugan alignment, the phased sequence — is
 - [plaso/](plaso/README.md) — `get-sybers/plaso`: minimal hardened Plaso at a
   pinned PyPI release, plus the psort wrapper
 - [signatures/](signatures/README.md) — `get-sybers/signatures`: the whole
-  detection lane in one image (YARA + Suricata + Hayabusa)
+  detection lane in one image (YARA + Suricata + Hayabusa + Zircolite, and
+  the gomount→goyara disk scan)
 - [zeek/](zeek/README.md) — `get-sybers/zeek`: minimal hardened Zeek LTS for
   offline capture parsing, deterministically fetched and pinned
 - [anamnesis/](anamnesis/README.md) — `get-sybers/anamnesis`: anamnesis (pure-Go

@@ -4,10 +4,12 @@
 godfir_signatures_contract: "{{ role_path }}/files/contract.yml"
 
 # REQUIRED outputs, passed by the caller:
-godfir_signatures_out_dir: ""   # output root: yara/, suricata/, hayabusa/ subtrees land here
+godfir_signatures_out_dir: ""   # output root: yara/, suricata/, hayabusa/, zircolite/ subtrees land here
 # disk-backed scratch bound at /work for the image-reading runs (hayabusa and
 # scan over the disk-image, VM and UAC trees — a gzip'd collection is spooled
-# there); required when those sub-tools run
+# there) and every zircolite run (an image's logs are pulled there, and
+# Zircolite keeps its working databases and rule cache there); required when
+# hayabusa, scan or zircolite runs
 godfir_signatures_work_dir: ""
 
 # evidence trees, passed by the caller (discovery lives in the consumer). A tree
@@ -16,14 +18,23 @@ godfir_signatures_files_dir: ""
 godfir_signatures_memory_dir: ""
 godfir_signatures_pcap_dir: ""
 godfir_signatures_evtx_dir: ""
+# Linux hosts: one folder per host, loose logs or a root tree (zircolite reads
+# auditd audit.log* and Sysmon for Linux in syslog*/messages*, under var/log
+# when the folder is a root tree)
+godfir_signatures_linux_dir: ""
 godfir_signatures_disk_dir: ""
 godfir_signatures_vm_dir: ""
 # UAC collections (uac-<host>-<os>-<ts>.tar.gz|.tar|.zip, the Unix-like
 # Artifacts Collector's archive of a host): the scan sub-tool streams each
-# collection's [root]/ tree, the host's files, like a disk image's volume
+# collection's [root]/ tree, the host's files, like a disk image's volume,
+# and zircolite runs Sigma over its auditd and syslog files
 godfir_signatures_uac_dir: ""
+# godaemonhunter's output root (<sub-tool>/<asset>.jsonl, flat): zircolite's
+# records mode runs SigmaHQ, fitted at image build onto the parsers' native
+# fields, over those records, one item per evidence asset
+godfir_signatures_daemonhunter_dir: ""
 
-# empty = all four sub-tools (yara / suricata / hayabusa / scan)
+# empty = all five sub-tools (yara / suricata / hayabusa / scan / zircolite)
 godfir_signatures_lanes: []
 # yara sources: files and/or memory (disk images are the scan sub-tool)
 godfir_signatures_yara_sources: [files, memory]
@@ -32,10 +43,16 @@ godfir_signatures_yara_sources: [files, memory]
 godfir_signatures_yara_rules: ""        # a rules file or compiled index (yara + scan)
 godfir_signatures_suricata_rules: ""    # a suricata.rules file
 godfir_signatures_hayabusa_rules: ""    # a Sigma rules directory
+# a Zircolite JSON ruleset, or a Sigma YAML rule or directory Zircolite
+# converts; used for every log family instead of the baked Windows and Linux
+# rulesets
+godfir_signatures_zircolite_rules: ""
 # --set entries, e.g. "vars.address-groups.HOME_NET=[10.0.0.0/8]"
 godfir_signatures_suricata_set: ""
 # empty = the contract's default profile (verbose carries the MITRE columns)
 godfir_signatures_hayabusa_profile: ""
+# Zircolite --min-level (informational|low|medium|high|critical); empty = every level
+godfir_signatures_zircolite_min_level: ""
 # gomount --filter glob; empty = every file
 godfir_signatures_scan_filter: ""
 
