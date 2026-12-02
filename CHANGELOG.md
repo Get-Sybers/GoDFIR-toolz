@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`signatures v0.4.0` content digest recorded.** Build & Push (run
+  46855780677, from main @ `c95020b`, the #135 merge) published
+  `ghcr.io/get-sybers/godfir-toolz/signatures:v0.4.0`; its image-index digest,
+  read from the build log and from ghcr.io (they match), is recorded in both
+  `images.yml` copies under its `release:`, so the Zircolite release is again
+  pulled by tag and verified by digest:
+  - `signatures:v0.4.0` → `sha256:20656009ec5b361255a3395879fa873f1a1b0aefea8d638b784c86ca89c31533`
+
 - **Zircolite in the detection lane (`signatures v0.4.0`).** The image bakes
   the pinned [Zircolite](https://github.com/wagga40/Zircolite) `4.10.2`
   standalone bundle (LGPL-3.0-or-later; `ZIRCOLITE_VERSION` + `ZC_SHA_*`,

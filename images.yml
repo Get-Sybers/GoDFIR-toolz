@@ -6,6 +6,7 @@ images:
   # ---- pipeline images (repo-root context)
   - name: signatures
     release: v0.4.0
+    digest: sha256:20656009ec5b361255a3395879fa873f1a1b0aefea8d638b784c86ca89c31533
     aliases: [yara, suricata, hayabusa, zircolite]
   - name: byakugan
     release: v0.2.6
