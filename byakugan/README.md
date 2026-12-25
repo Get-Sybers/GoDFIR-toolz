@@ -1,27 +1,35 @@
 # `get-sybers/byakugan` — the Byakugan MITRE CAR engine
 
 The external [Byakugan](https://github.com/Get-Sybers/Byakugan) MITRE CAR
-engine in one hardened python image (plus its static Go parse binary,
-`byakugan-parse`). The engine is cloned recursively at build time at
-the `BYAKUGAN_REF` pin baked into the Dockerfile — its nested
-the CAR submodule (`model/sources/car`; `third_party/car` at earlier pins) + the vendored `attack-datasources` file rebuild the object model —
+engine in one hardened image: four static Go binaries, and the parts of the
+engine that stay Python. The engine is cloned at build time at the
+`BYAKUGAN_REF` pin baked into the Dockerfile and built with its own Makefile,
 so the consuming DX_DFIR checkout holds nothing but how it invokes this image.
+Its submodules are not cloned: they are the inputs of its generators, and what
+the engine runs on is generated and committed.
 The Dockerfile's `ARG BYAKUGAN_REF` default is the ONE place the engine
 version is set (`--build-arg` overrides it), and the built image carries it as
-`com.get-sybers.engine-ref`. Python (`python3` + `python3-yaml`)
-stays as a declared deviation, and `ca-certificates` stays too (TLS trust for
-`load`'s push mode and the exchange's OpenCTI wire); every shell, ansible,
-apt, pip, sudo and setuid binaries are gone and the image runs as uid 2000.
+`com.get-sybers.engine-ref`. Python (`python3` + `python3-yaml` +
+`python3-jsonschema`) stays as a declared deviation, and `ca-certificates`
+stays too (TLS trust for `load`'s push mode and the exchange's OpenCTI wire);
+every shell, ansible, apt, pip, sudo and setuid binaries are gone and the image
+runs as uid 2000.
 The dispatcher carries nine sub-tools: `build`, `timeline`, `verify`,
 `car-vocab`, `load`, and the STIX/CTI exchange — `stix-export`,
 `stix-behaviour`, `cti-pull`, `cti-sightings` (the engine's
 `docs/STIX-Exchange.md` is the design doc).
 
-The ENTRYPOINT is the engine's own dispatcher, `byakugan.cli`
-(`byakugan-entry.py` is a shim that delegates to it), which selects the
-operation on its first argument ([`contract.yml`](contract.yml)). The
-sub-tool set and the processed-layout discovery are the engine's, so they
-follow the cloned ref:
+The ENTRYPOINT is the engine's own command, the static Go binary `byakugan`,
+which selects the operation on its first argument
+([`contract.yml`](contract.yml)). The sub-tool set and the processed-layout
+discovery are the engine's, so they follow the cloned ref. What runs what:
+
+| part | what it is |
+|---|---|
+| `byakugan` | the command: `build`, `timeline`, `verify` and `car-vocab` run in it |
+| `byakugan-parse` | the engine's stage binary, started by the STIX projection |
+| `byakugan-anamnesis`, `byakugan-l1physical` | started by `byakugan` for a SQLite file: a memory image's `car.db`, a case's registry |
+| Python, from `/opt/byakugan` | started by `byakugan` as `python3 -m`: the Elastic loader (`load`), the STIX projection (`BYAKUGAN_BUILD_STIX`), the exchange (`stix-export`, `stix-behaviour`, `cti-pull`, `cti-sightings`) |
 
 ```
 byakugan build        processed evidence tree -> the materialised CAR JSONL, one set per source
@@ -70,7 +78,7 @@ set with an operator one.
 | `BYAKUGAN_BUILD_FORCE` | `0` | `1/true/yes/on`: rebuild sources whose `car_relationships.jsonl` already exists (`--force`) |
 | `BYAKUGAN_BUILD_DERIVE` | `0` | also run the derived relationship pass into `car_inferred.jsonl` (`--derive`) |
 | `BYAKUGAN_BUILD_STIX` | `0` | also derive the STIX 2.1 bundle (`--stix`) |
-| `BYAKUGAN_BUILD_ARGS` | *(empty)* | extra `byakugan.pipeline` argv |
+| `BYAKUGAN_BUILD_ARGS` | *(empty)* | extra argv for `byakugan build` |
 | `BYAKUGAN_BUILD_LOG_LEVEL` | `info` | `error|warn|info|debug`, stderr only |
 | `BYAKUGAN_TIMELINE_INPUT_DIR` | `/input` | a car directory or a tree of them |
 | `BYAKUGAN_TIMELINE_OUT_DIR` | `/output` | where `timeline.jsonl` is written |
@@ -78,7 +86,7 @@ set with an operator one.
 | `BYAKUGAN_TIMELINE_HOST` | *(empty)* | only events whose `source_host` matches (`--host`) |
 | `BYAKUGAN_TIMELINE_AFTER` | *(empty)* | only events at/after this ISO-8601 timestamp (`--after`) |
 | `BYAKUGAN_TIMELINE_BEFORE` | *(empty)* | only events at/before this ISO-8601 timestamp (`--before`) |
-| `BYAKUGAN_TIMELINE_ARGS` | *(empty)* | extra `byakugan.timeline` argv (`--objects-only`, `--edges-only`) |
+| `BYAKUGAN_TIMELINE_ARGS` | *(empty)* | extra argv for `byakugan timeline` (`--objects-only`, `--edges-only`) |
 | `BYAKUGAN_TIMELINE_LOG_LEVEL` | `info` | `error|warn|info|debug`, stderr only |
 | `BYAKUGAN_VERIFY_INPUT_DIR` | `/input` | the materialised CAR tree the gate reads |
 | `BYAKUGAN_VERIFY_OUT_DIR` | `/output` | where the report `verify.txt` is written; the default applies only when `/output` is a mounted, writable directory — otherwise the report goes to stderr alone and the gate still runs |
@@ -95,7 +103,7 @@ set with an operator one.
 | `BYAKUGAN_LOAD_NAMESPACE` | `default` | the Elastic data-stream namespace: `logs-car.<object>-<namespace>`, `logs-car.rel-<namespace>`, `logs-car.inferred-<namespace>`, `logs-car.content-<namespace>` |
 | `BYAKUGAN_LOAD_SETUP` | `0` | `1/true/yes/on`: apply the engine's `logs-car.*` component/index templates (its baked `elastic/templates/`) before loading (and, with `_KIBANA_URL` set, the Byakugan Kibana space), push mode only |
 | `BYAKUGAN_LOAD_FORCE` | `0` | `1/true/yes/on`: re-render bundles and, in push mode, re-push even when the manifest/load report already show the run complete |
-| `BYAKUGAN_LOAD_ARGS` | *(empty)* | extra `byakugan.elastic.load` argv |
+| `BYAKUGAN_LOAD_ARGS` | *(empty)* | extra argv for the Elastic loader |
 | `BYAKUGAN_LOAD_LOG_LEVEL` | `info` | `error|warn|info|debug`, stderr only |
 | `BYAKUGAN_OPENCTI_URL` | *(empty)* | the OpenCTI endpoint, shared by the exchange sub-tools — with `_PUSH` (or a pull without `_FROM_BUNDLE`) the network opt-in behind `network: optional` |
 | `BYAKUGAN_OPENCTI_TOKEN` | *(empty)* | the OpenCTI bearer token — a secret: env only (the lane's `secret_env`), never argv |
@@ -204,7 +212,10 @@ Builds with the repo root as context so `COPY hardening/harden.yml` consumes
 the canonical hardener directly. `test/contract_test.sh` builds the image,
 runs `build` and `verify` over an empty tree, `car-vocab`, and `load` in
 bundle mode over an empty tree, and asserts the summary line, the exit codes,
-idempotency and the config-error exit.
+idempotency and the config-error exit. Then it sends a few made-up records
+through `build` (with the derived pass and the STIX projection), `verify`,
+`timeline`, `load` and `stix-export`, which start every binary and Python part
+the image has to carry.
 
 ## Loading into Elastic
 
@@ -228,8 +239,8 @@ once and exits — never a daemon.
   `BYAKUGAN_LOAD_KIBANA_URL` is also set, creates the engine's Byakugan
   Kibana space and imports its saved objects into it — all read from the
   engine's own `elastic/` config tree, baked into the image at
-  `/opt/byakugan/elastic/` (rendered in the engine repo from its
-  `model/projection/` contract; [its `elastic/README.md`](https://github.com/Get-Sybers/Byakugan/blob/main/elastic/README.md)
+  `/opt/byakugan/elastic/` (rendered in the engine repo from its schema,
+  `SSOT/model/`; [its `elastic/README.md`](https://github.com/Get-Sybers/Byakugan/blob/main/elastic/README.md)
   documents the tree). A re-run with `_SETUP` is a no-op where the cluster
   already matches.
 
@@ -268,8 +279,8 @@ docker run --rm --cap-drop ALL --security-opt no-new-privileges \
 
 This image is the engine's **standalone form**: the Byakugan repository ships
 no Dockerfile, compose file or Elastic stack of its own — it is the engine
-(Go parse binary + Python package), its model and its rendered `elastic/`
-config tree, all of which ride the clone into this image.
+(the Go command and the Python tools it starts), its model and its rendered
+`elastic/` config tree, all of which ride the clone into this image.
 
 ## argv pass-through (debug only)
 

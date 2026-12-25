@@ -93,7 +93,7 @@ byakugan alignment, the phased sequence — is
 ## Pipeline images
 
 - [byakugan/](byakugan/README.md) — `get-sybers/byakugan`: the external
-  Byakugan MITRE CAR engine, cloned recursively at the sha pinned in its
+  Byakugan MITRE CAR engine, cloned at the sha pinned in its
   Dockerfile (`BYAKUGAN_REF`), with the engine repo's Elastic detection
   rules-as-code baked from that clone at `/rules`
   ([rules/](https://github.com/Get-Sybers/Byakugan/-/blob/main/rules/README.md), build-gated by the engine's own `validate.py`)

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The framework conformance smoke test for the byakugan multi-tool image
-# (docs/framework 06.5). Processed evidence cannot be committed, so every
-# sub-tool is asserted over empty trees (nothing-to-do exits, summary lines,
-# idempotency, config errors; load in bundle mode — never a network).
-# `load`'s success path is not exercised: the engine-side sub-tool is a
-# separate phase and the externally-cloned engine owns the row shape, so no
-# fixture can be authored in advance. IMAGE=<ref> reuses a built image.
+# (docs/framework 06.5). Processed evidence cannot be committed, so the
+# contract is asserted over empty trees (nothing-to-do exits, summary lines,
+# idempotency, config errors; load in bundle mode — never a network), and the
+# success paths over a few made-up records written here: they start every
+# binary and Python part the image has to carry, which empty trees do not.
+# IMAGE=<ref> reuses a built image.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -112,5 +112,54 @@ echo "== load: bad environment (bogus log level), expect exit 2"
 sed 's|^BYAKUGAN_LOAD_LOG_LEVEL=.*|BYAKUGAN_LOAD_LOG_LEVEL=bogus|' "$scratch/env-load" >"$scratch/env-load-bad"
 rc=0; run load "$scratch/env-load-bad" "$scratch/out8" "$scratch/err8" || rc=$?
 check "$scratch/out8" 2 "$rc" config_error || { cat "$scratch/err8" >&2; exit 1; }
+
+# Made-up records through every stage: a run of a program as goprefetch writes
+# it, a one-process car.db as Anamnesis writes it, and one detection hit. The
+# row shapes past the first stage are the engine's own, built by the image.
+processed="$scratch/processed"; car="$scratch/car"
+mkdir -p "$processed/godfir-toolz/goprefetch/X.EXE-00000001.pf" "$processed/memory/IMG-1" "$scratch/hits"
+for d in car verify timeline load exchange; do mkdir -p "$scratch/$d"; chmod 777 "$scratch/$d"; done
+cat >"$processed/godfir-toolz/goprefetch/X.EXE-00000001.pf/goprefetch.jsonl" <<'JSON'
+{"SourceFilename": "/input/img/Windows/Prefetch/X.EXE-00000001.pf", "SourceModified": "2020-01-01T00:00:02Z", "Executable": "X.EXE", "Path": "\\VOLUME{guid}\\TEMP\\X.EXE", "Hash": "0x1", "Version": 30, "FileSize": 4096, "RunCount": 1, "LastRun": "2020-01-01T00:00:02Z", "PreviousRuns": [], "FilesAccessed": []}
+JSON
+python3 - "$processed/memory/IMG-1/car.db" <<'PY'
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("CREATE TABLE process (event_id INTEGER PRIMARY KEY, timestamp, car_action, guid, owning_pid, owning_offset, "
+           "owning_guid, parent_pid, parent_guid, link_confidence, source_plugin, source_image, native, pid, exe, command_line)")
+db.execute("INSERT INTO process (timestamp, car_action, guid, source_plugin, source_image, native, pid, exe, command_line) VALUES "
+           "('2020-01-01T00:00:01Z', 'create', 'proc-1', 'windows.anamnesis.processes', 'IMG-1', '{}', 4, 'y.exe', 'y.exe /x')")
+db.commit()
+PY
+cat >"$scratch/hits/hits.jsonl" <<'JSON'
+{"RunId": "run-1", "DetectionId": "win-eventlog-cleared", "Title": "Windows event log cleared", "Severity": "high", "AttackIds": "T1070.001", "Source": "contract-test", "Timestamp": "2020-01-01T00:00:03Z", "Entity": "HOST", "Details": {"EventId": 1102, "Channel": "Security", "Computer": "HOST"}, "DetectedAt": "2020-01-01T00:01:00Z"}
+JSON
+chmod -R a+rX "$processed" "$scratch/hits"
+
+echo "== build: two made-up sources with the derived pass and the STIX projection, expect exit 0"
+printf 'BYAKUGAN_BUILD_DERIVE=1\nBYAKUGAN_BUILD_STIX=1\n' >"$scratch/env-build-ok"
+input="$processed"; output="$car"
+rc=0; run build "$scratch/env-build-ok" "$scratch/out9" "$scratch/err9" || rc=$?
+check "$scratch/out9" 0 "$rc" ok || { cat "$scratch/err9" >&2; exit 1; }
+check_field "$scratch/out9" processed 2
+[[ "$(find "$car" -name stix_bundle.json | wc -l)" -eq 2 ]] || { echo "FAIL build wrote no STIX bundle for a source" >&2; exit 1; }
+
+echo "== verify, timeline, load: over the tree the image just built, expect exit 0"
+printf 'BYAKUGAN_LOAD_NAMESPACE=default\n' >"$scratch/env-ok"
+input="$car"
+for sub in verify timeline load; do
+    output="$scratch/$sub"
+    rc=0; run "$sub" "$scratch/env-ok" "$scratch/out-$sub" "$scratch/err-$sub" || rc=$?
+    check "$scratch/out-$sub" 0 "$rc" ok || { cat "$scratch/err-$sub" >&2; exit 1; }
+done
+for f in verify/verify.txt timeline/timeline.jsonl load/elastic/manifest.json load/elastic/logs-car.process-default.ndjson; do
+    [[ -s "$scratch/$f" ]] || { echo "FAIL $f was not written" >&2; exit 1; }
+done
+
+echo "== stix-export: one made-up hit of a baked rule, expect exit 0"
+input="$scratch/hits"; output="$scratch/exchange"
+rc=0; run stix-export "$scratch/env-ok" "$scratch/out-stix" "$scratch/err-stix" || rc=$?
+check "$scratch/out-stix" 0 "$rc" ok || { cat "$scratch/err-stix" >&2; exit 1; }
+[[ -s "$output/bundle.json" ]] || { echo "FAIL stix-export wrote no bundle" >&2; exit 1; }
 
 echo "PASS byakugan contract test"
