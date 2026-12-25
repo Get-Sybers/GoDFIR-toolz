@@ -45,7 +45,7 @@ concurrency:
 
 jobs:
   changes:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: read
     with:
@@ -78,7 +78,7 @@ jobs:
         scripts/*
 
   lint:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: read
     with:
@@ -91,7 +91,7 @@ jobs:
       skip-hooks: no-commit-to-branch,markdownlint-cli2,pinact
 
   docs:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: read
 
@@ -100,7 +100,7 @@ jobs:
   # our contract is major, a new capability in our code minor, everything else,
   # raises of a dependency included, patch).
   image-version:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: read
     with:
@@ -113,7 +113,7 @@ jobs:
       - docs
     # Runs unless the plan said in so many words that it is not needed.
     if: needs.changes.outputs.run != 'false'
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: read
     with:
@@ -128,7 +128,7 @@ jobs:
       - docs
       - image-version
       - image
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: none
     with:

@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   release:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-release-image.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-release-image.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
     permissions:
       contents: read
       packages: write # the image, on ghcr.io
