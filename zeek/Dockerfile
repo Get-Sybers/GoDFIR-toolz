@@ -5,16 +5,16 @@
 ARG BASE=debian:trixie-slim
 ARG GO_VERSION=1.27
 ARG ZEEK_PACKAGE=zeek
-ARG ZEEK_VERSION=9.0.0-0
+ARG ZEEK_VERSION=9.0.2-0
 # the OBS MASTER server (direct content, no mirrorbrain geo-redirect: a mid-sync
 # mirror can never serve a stale deb); the repo key is pinned fail-closed below
 ARG ZEEK_REPO=https://downloadcontent.opensuse.org/repositories/security:/zeek/Debian_13
 ARG ZEEK_REPO_FPR=F9FA0223B56B116C363737EF5DA57BDD6DD785CA
-ARG TOOL_VERSION=9.0.0
+ARG TOOL_VERSION=9.0.2
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.2
+ARG GODFIR_RELEASE=v0.2.3
 
 FROM golang:${GO_VERSION}-alpine AS runner
 ARG TOOL_VERSION

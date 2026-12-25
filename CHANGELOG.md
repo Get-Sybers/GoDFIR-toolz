@@ -19,13 +19,19 @@
   - `docker-bake.hcl` is new: one target per image, which both workflows build
     from. A new image is added there, in `images.yml` and in the `tool` list of
     `build-container.yml`.
-- **`byakugan v0.2.8`, `anamnesis v0.2.2`, `plaso v0.3.1`.** Their Dockerfiles
-  changed, so their versions rise:
+- **`byakugan v0.2.8`, `anamnesis v0.2.2`, `plaso v0.3.1`, `zeek v0.2.3`.** Their
+  Dockerfiles changed, so their versions rise. The first builds in CI showed that
+  two of them could no longer be built:
   - `byakugan` no longer ships Debian's `python3-wheel` (CVE-2026-24049, fixable,
     HIGH). It only came with `pip`, which the image removes too.
   - `anamnesis` finds the engine's module directory with `find` instead of `ls`.
-  - `plaso` installs `plaso==${PLASO_VERSION}` from the wheels it built, instead
-    of whatever version lies there.
+  - `plaso` could not be built since `dtfabric` 20261220 came out, which refuses
+    a definition that plaso 20261027 has twice. The five libraries of plaso's own
+    project are now pinned at the versions the published image has. It also
+    installs `plaso==${PLASO_VERSION}` from the wheels it built, instead of
+    whatever version lies there.
+  - `zeek` could not be built since its package repository, which keeps the
+    newest release only, dropped 9.0.0. It ships Zeek 9.0.2 now.
 
   Both `images.yml` copies keep the published releases and their digests until
   Build & Push has published the new ones.
