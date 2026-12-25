@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # gowindowlicker contract smoke: the default (bare) run over the packages'
-# committed testdata asserts the sweep — every parser over one evidence tree,
-# each into its own <OUT_DIR>/<subtool>/ tree, exactly one aggregate JSON
-# line — plus idempotency, the config-error exit, the argv pass-through and a
-# single-subtool run.
+# testdata asserts the sweep — every parser over one evidence tree, each into
+# its own <OUT_DIR>/<subtool>/ tree, exactly one aggregate JSON line — plus
+# idempotency, the config-error exit, the argv pass-through and a
+# single-subtool run. The testdata comes from the published module, at the
+# version the Dockerfile pins, so the test needs a Go toolchain.
 #
 # Default: builds and runs the hardened image (docker, the REPO ROOT as
-# context — the image bakes the sibling gomount/). IMAGE=<ref> reuses a built
-# image instead of building;
-# CONTRACT_LOCAL=1 builds the binary with the host Go toolchain instead.
+# context). IMAGE=<ref> reuses a built image instead of building;
+# CONTRACT_LOCAL=1 installs the binary with the host Go toolchain instead.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,7 +18,16 @@ work="$(mktemp -d)"
 # is left for the OS's tmp reaper rather than failing a passed test
 trap 'rm -rf "$work" 2>/dev/null || true' EXIT
 
-# One evidence tree from the parser packages' committed testdata; goese and
+tool_version="$(sed -nE 's/^ARG TOOL_VERSION=//p' "$tool_dir/Dockerfile" | head -n 1)"
+[[ -n "$tool_version" ]] || {
+  echo "TOOL_VERSION not found in $tool_dir/Dockerfile" >&2; exit 1
+}
+export GOWORK=off
+# from an empty directory: no go.mod or go.work of this repository has a say
+module="$(cd "$work" && go mod download -json "github.com/Get-Sybers/gowindowlicker@v${tool_version}" \
+  | python3 -c 'import json, sys; print(json.load(sys.stdin)["Dir"])')"
+
+# One evidence tree from the parser packages' own testdata; goese and
 # gojle have none (their formats are exercised in-package), so the sweep also
 # proves that an absent artefact class reports "nothing" without failing.
 in="$work/in" out="$work/out" scratch="$work/scratch"
@@ -27,16 +36,16 @@ mkdir -p "$in/Windows/Prefetch" "$in/Windows/System32/config" \
   "$in/\$Recycle.Bin/S-1-5-21-1" "$in/Users/analyst/Desktop" \
   "$in/Users/analyst/AppData/Local/ConnectedDevicesPlatform/L.analyst" \
   "$out" "$scratch"
-cp "$tool_dir/prefetch/testdata/NOTEPAD.EXE-5C7A6B9D.pf" "$in/Windows/Prefetch/"
-cp "$tool_dir/rb/testdata/_IQ3K5N7.docx" "$in/\$Recycle.Bin/S-1-5-21-1/"
-cp "$tool_dir/mft/testdata/_MFT" "$in/"
-cp "$tool_dir/amcache/testdata/Amcache.hve" "$in/Windows/appcompat/Programs/"
-cp "$tool_dir/appcompat/testdata/SYSTEM" "$in/Windows/System32/config/"
-cp "$tool_dir/re/testdata/SOFTWARE" "$in/Windows/System32/config/"
-cp "$tool_dir/evtx/testdata/Empty.evtx" "$in/Windows/System32/winevt/Logs/"
-cp "$tool_dir/sbe/testdata/NTUSER.DAT" "$in/Users/analyst/"
-cp "$tool_dir/le/testdata/sample.lnk" "$in/Users/analyst/Desktop/"
-cp "$tool_dir/wxt/testdata/ActivitiesCache.db" "$in/Users/analyst/AppData/Local/ConnectedDevicesPlatform/L.analyst/"
+cp "$module/prefetch/testdata/NOTEPAD.EXE-5C7A6B9D.pf" "$in/Windows/Prefetch/"
+cp "$module/rb/testdata/_IQ3K5N7.docx" "$in/\$Recycle.Bin/S-1-5-21-1/"
+cp "$module/mft/testdata/_MFT" "$in/"
+cp "$module/amcache/testdata/Amcache.hve" "$in/Windows/appcompat/Programs/"
+cp "$module/appcompat/testdata/SYSTEM" "$in/Windows/System32/config/"
+cp "$module/re/testdata/SOFTWARE" "$in/Windows/System32/config/"
+cp "$module/evtx/testdata/Empty.evtx" "$in/Windows/System32/winevt/Logs/"
+cp "$module/sbe/testdata/NTUSER.DAT" "$in/Users/analyst/"
+cp "$module/le/testdata/sample.lnk" "$in/Users/analyst/Desktop/"
+cp "$module/wxt/testdata/ActivitiesCache.db" "$in/Users/analyst/AppData/Local/ConnectedDevicesPlatform/L.analyst/"
 chmod -R a+rX "$in"
 chmod 777 "$out" "$scratch"
 
@@ -44,7 +53,7 @@ run() {
   local code=0
   if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
     env GOWINDOWLICKER_INPUT_DIR="$in" GOWINDOWLICKER_OUT_DIR="$out" \
-      GOWINDOWLICKER_WORK_DIR="$scratch" GORE_BATCH="$tool_dir/re/batch/default.reb" \
+      GOWINDOWLICKER_WORK_DIR="$scratch" GORE_BATCH="$module/re/batch/default.reb" \
       "$work/gowindowlicker" >"$work/stdout" 2>"$work/stderr" || code=$?
   else
     docker run --rm --network none --read-only --cap-drop ALL \
@@ -57,7 +66,7 @@ run() {
 }
 
 if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-  (cd "$tool_dir" && CGO_ENABLED=0 go build -o "$work/gowindowlicker" .)
+  GOBIN="$work" CGO_ENABLED=0 go install "github.com/Get-Sybers/gowindowlicker@v${tool_version}"
 elif [[ -z "${IMAGE:-}" ]]; then
   IMAGE=get-sybers/gowindowlicker:latest
   (cd "$(dirname "$tool_dir")" && docker build -q -t "$IMAGE" -f gowindowlicker/Dockerfile .)
@@ -78,17 +87,26 @@ python3 -c "
 import json; s=json.load(open('$work/stdout'))
 assert len(s['subtools']) == 12, [t['tool'] for t in s['subtools']]
 assert s['failed'] == 0, s" || fail "sweep did not run all 12 parsers cleanly"
-ls "$out"/goprefetch/*/goprefetch.jsonl >/dev/null 2>&1 || fail "goprefetch output missing"
-ls "$out"/gorb/*/gorb.jsonl >/dev/null 2>&1 || fail "gorb output missing"
-ls "$out"/gosbe/*/gosbe.jsonl >/dev/null 2>&1 || fail "gosbe output missing"
-grep -q '"FileName":' "$out"/gorb/*/gorb.jsonl || fail "gorb record shape missing"
+# the records are flat: one <subtool>/<asset-id>.jsonl per parser and evidence asset
+for parser in goprefetch gorb gosbe; do
+  compgen -G "$out/$parser/*.jsonl" >/dev/null || fail "$parser output missing"
+done
+grep -q '"FileName":' "$out"/gorb/*.jsonl || fail "gorb record shape missing"
 
+# A rerun rebuilds the flat files from the start (the engine truncates each at its
+# first record), so the same files with the same content have to come out. One
+# field moves by itself: gole records when its source was last read.
+tree() {
+  (cd "$out" && find . -type f | sort | while IFS= read -r file; do
+    printf '%s %s\n' "$file" "$(sed -E 's/"SourceAccessed":"[^"]*"//g' "$file" | sha256sum)"
+  done)
+}
+before="$(tree)"
 code=0
 run || code=$?
 [[ $code -eq 0 ]] || fail "rerun exit $code"
-python3 -c "
-import json; s=json.load(open('$work/stdout'))
-assert s['processed']==0 and s['skipped']>0, s" || fail "rerun not idempotent"
+[[ "$(field status)" == "ok" && "$(field failed)" == "0" ]] || fail "rerun: $(cat "$work/stdout")"
+[[ "$(tree)" == "$before" ]] || fail "the rerun changed the output tree: $(diff <(echo "$before") <(tree))"
 
 if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
   code=0
@@ -109,7 +127,7 @@ if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
   env GOSBE_INPUT_DIR="$in" GOSBE_OUT_DIR="$out2" GOSBE_WORK_DIR="$scratch" \
     "$work/gowindowlicker" gosbe >"$work/stdout" 2>"$work/stderr" || fail "subtool run exit $?"
   [[ "$(field tool)" == "gosbe" ]] || fail "subtool summary names $(field tool)"
-  ls "$out2"/*/gosbe.jsonl >/dev/null 2>&1 || fail "subtool run wrote nothing"
+  compgen -G "$out2/*.jsonl" >/dev/null || fail "subtool run wrote nothing"
 fi
 
 echo "gowindowlicker contract smoke: PASS"

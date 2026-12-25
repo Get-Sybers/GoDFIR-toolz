@@ -43,7 +43,7 @@ import urllib.request
 # tampered with — same discipline as dev-scripts/samples-manifest.tsv. To advance
 # the pin: bump _PIN, re-run with --print-hashes, paste the new digests.
 _REPO = "mgreen27/DetectRaptor"
-_PIN = "c67158a0d7414b241e995e82ee33d8dc8325c949"  # master @ 2026-09-27
+_PIN = "5d75cf8901e53d8bab1031e0f448d22929997e86"  # master @ 2026-12-20
 _RAW = f"https://raw.githubusercontent.com/{_REPO}/{_PIN}/yara/"
 
 # name -> (upstream file, sha256 of the download, gzipped?). Merge precedence is
@@ -51,25 +51,25 @@ _RAW = f"https://raw.githubusercontent.com/{_REPO}/{_PIN}/yara/"
 ASSETS: dict[str, tuple[str, str, bool]] = {
     "webshells": (
         "webshells.yar",
-        "82863773fa63be52597b1f687d1e354aa5c42a0f12395a0e4f356dd73f09ff37", False),
+        "faa3f501289287142883ada9f86f309216646f78101152c5dbf44e1f19913f82", False),
     "windows_file": (
         "full_windows_file.yar.gz",
-        "b636e8273caadd7d2a12f8c0a2f127294a8f2dcf83754dffa20f592ae11cdcd7", True),
+        "40b0ce235e0bc2db2e71efea202929bbafb6e41b1a5a90eccd70716226af5d95", True),
     "linux_file": (
         "full_linux_file.yar.gz",
-        "269ecf7e847a1dc32517ae332dd311a8455e06394b049bbd312904ea4da9c1e0", True),
+        "804a2108b964f609be8b0d3530dc8ccdeffea23d6ec63f31467e1e7392ee4a4e", True),
     "macos_file": (
         "full_macos_file.yar.gz",
-        "8ee05bb97f51ee79722fe8fd9dc6dfe639c7ced166dd855a1ecf6a3c2c13d113", True),
+        "dcad8053fb452c88f0be810ec6c2b21e6c7fc2508b931a694863c8c188f841f7", True),
     "windows_process": (
         "full_windows_process.yar",
-        "954973a791fa0e0065797dde5fad08aa9548f06903b83b86a7b4ef6d3b5e4ff5", False),
+        "19acd47a64a7819f2b681b98ab3dadcf6a38466091299c5dd89c2d734bd5adcb", False),
     "linux_process": (
         "full_linux_process.yar",
-        "c46277253696d0f9530a7fb7d6094e6083b82b3f4a291ad1674cc830c200b50a", False),
+        "02c0e812c790ca775c2111951d6a45dc643c33cd3cdec1d0c7b6de5ae198bd85", False),
     "macos_process": (
         "full_macos_process.yar",
-        "a6ce7f4a0576c5948b1076eed9691e2b3651aade4bbbc57bda50558a0b317b07", False),
+        "5ccfb5645e805e369652f048c607ea8790b2cb2247c8d069c85f009e0d8eba92", False),
 }
 
 # NOT fetched: yara/yara-rules-full.yar (20 MB) — it IS the YARA-Forge "full"

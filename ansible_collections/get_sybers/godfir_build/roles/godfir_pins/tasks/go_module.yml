@@ -1,0 +1,20 @@
+---
+# In: godfir_pins_module, and the pin that names its version now
+# (godfir_pins_file, godfir_pins_arg). Out: godfir_pins_found.
+- name: "godfir-pins | ask the Go module proxy for the latest release"
+  ansible.builtin.uri:
+    url: "https://proxy.golang.org/{{ godfir_pins_module | regex_replace('([A-Z])', '!\\1') | lower }}/@latest"
+    return_content: true
+  register: godfir_pins_answer
+  until: godfir_pins_answer is succeeded
+  retries: 3
+  delay: 5
+
+- name: "godfir-pins | the latest release of the module"
+  ansible.builtin.set_fact:
+    godfir_pins_found:
+      tag: "{{ godfir_pins_answer.json.Version }}"
+      version: "{{ godfir_pins_answer.json.Version | regex_replace('^v', '') }}"
+
+- name: "godfir-pins | hold it against the pin"
+  ansible.builtin.include_tasks: compare.yml

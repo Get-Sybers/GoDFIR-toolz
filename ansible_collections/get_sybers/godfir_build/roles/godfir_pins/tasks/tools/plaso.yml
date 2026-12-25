@@ -1,0 +1,47 @@
+---
+- name: "godfir-pins | plaso: its latest release"
+  ansible.builtin.include_tasks: github_release.yml
+  vars:
+    godfir_pins_repository: log2timeline/plaso
+    godfir_pins_file: plaso/Dockerfile
+    godfir_pins_arg: PLASO_VERSION
+
+# The project's own libraries go with it: of each the newest that was out when
+# this plaso was. A younger one is made for the next plaso.
+- name: "godfir-pins | plaso: ask PyPI for its libraries"
+  ansible.builtin.uri:
+    url: "https://pypi.org/pypi/{{ item }}/json"
+    return_content: true
+  register: godfir_pins_libraries
+  until: godfir_pins_libraries is succeeded
+  retries: 3
+  delay: 5
+  loop:
+    - acstore
+    - dfdatetime
+    - dfvfs
+    - dfwinreg
+    - dtfabric
+  when: godfir_pins_take
+
+- name: "godfir-pins | plaso: its image"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: >-
+      {{ godfir_pins_wanted
+         + [{'file': 'plaso/Dockerfile', 'arg': 'PLASO_VERSION', 'value': godfir_pins_found.version}] }}
+  when: godfir_pins_take
+
+- name: "godfir-pins | plaso: the library that belongs to it"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: >-
+      {{ godfir_pins_wanted
+         + [{'file': 'plaso/Dockerfile', 'arg': item.item | upper ~ '_VERSION', 'value': godfir_pins_library}] }}
+  vars:
+    godfir_pins_library: >-
+      {{ item.json.releases | dict2items | selectattr('value')
+         | selectattr('value.0.upload_time_iso_8601', 'le', godfir_pins_found.published_at)
+         | map(attribute='key') | select('match', '^[0-9]+$') | sort | last }}
+  loop: "{{ godfir_pins_libraries.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: godfir_pins_take

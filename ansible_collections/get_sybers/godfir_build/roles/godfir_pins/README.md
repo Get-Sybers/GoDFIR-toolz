@@ -1,0 +1,52 @@
+# godfir_pins
+
+Keeps every image on the **latest release of its tools**. The role finds what each
+project publishes, writes the pins into the Dockerfiles of a checkout, and raises
+`GODFIR_RELEASE` of every image that changed. It changes files and nothing else:
+the pull request is the weekly Update pins workflow's, the merge and the publishing
+are a person's.
+
+```sh
+GITHUB_TOKEN="$(gh auth token)" ansible-playbook get_sybers.godfir_build.raise_pins
+```
+
+Run it from the repository's root. GitHub's API answers few requests without a
+token; the token needs no permission.
+
+## Where each pin comes from
+
+| Tool | Pinned in | Latest release |
+| --- | --- | --- |
+| gomount, gowindowlicker, godaemonhunter | their own images; gomount also in `signatures`, `plaso`, `gowindowlicker`, `godaemonhunter` | the Go module proxy |
+| Anamnesis | `anamnesis` | the Go module proxy; the version it calls itself from its changelog |
+| MemProcFS | `anamnesis` | GitHub, with the file's hash |
+| plaso | `plaso` | GitHub; its five sister libraries from PyPI, each the newest that was out when that plaso was |
+| Zeek | `zeek` | its package repository |
+| YARA | `signatures` | GitHub, with the commit the tag names |
+| Hayabusa | `signatures` | GitHub, with the hash for each architecture |
+| Zircolite | `signatures` | GitHub, with the hashes; SigmaHQ's revision and the converter from its rule manifest |
+| DetectRaptor | `signatures` | its newest commit, with the hash of each file |
+
+Not raised here:
+
+- **Suricata** is installed from Debian's backports, so every build takes the newest.
+  Its rules are taken for a release series; the build stops when the series changes.
+- **byakugan** builds a commit of the engine, which has no release of its present
+  form. It gets a file in `tasks/tools/` once it has one.
+- **The `contract.yml` copies** of gomount, gowindowlicker and godaemonhunter: a new
+  release may change its contract, and gowindowlicker's copy differs on purpose.
+
+## Rules
+
+- **A pin is never lowered.** A release that is older than the pin is left alone.
+- **A third party's release has to be 7 days old**
+  (`godfir_pins_min_age_days`), as with every other pin this repository raises.
+  Get-Sybers' own tools are taken at once. So are Zeek and MemProcFS, whose
+  publishers keep the newest file only: the one before it is gone.
+- **The highest version counts**, not the youngest, and no pre-release.
+- **An image's version** rises by a patch. `gomount`, `gowindowlicker` and
+  `godaemonhunter` take their tool's version instead where that is the higher.
+- **A pin that is not found exactly once** stops the run.
+
+The variables are documented in `meta/argument_specs.yml`
+(`ansible-doc -t role get_sybers.godfir_build.godfir_pins`).

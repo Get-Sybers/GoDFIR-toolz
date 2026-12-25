@@ -36,6 +36,42 @@
   - `docker-bake.hcl` is new: one target per image, which both workflows build
     from. A new image is added there, in `images.yml` and in the `tool` list of
     `build-container.yml`.
+- **Every image builds the latest release of its tools.** Raised:
+  - `gomount v0.6.0`: gomount 0.6.0 (was 0.4.0), which reads ordinary archives
+    too. The same gomount is baked into `signatures`, `plaso`, `gowindowlicker`
+    and `godaemonhunter`. The scan refused 0.5.0 for a flaw in a library
+    (CVE-2026-56851), which 0.6.0 fixes.
+  - `godaemonhunter v0.4.2`: godaemonhunter 0.4.2 (was 0.4.1).
+  - `gowindowlicker v0.3.2` and `plaso v0.3.2`: gomount alone. Their own tools
+    were current (0.3.1 and 20261027).
+  - `anamnesis v0.2.3`: MemProcFS 5.19.7 (was 5.18.11). Anamnesis v1.1.2 was
+    current.
+  - `signatures v0.4.1`: YARA 4.6.0, built from its release tag (was Debian's
+    4.5.2); Suricata 8.0.9 from Debian's backports (was 7.0.10), with ET Open's
+    rules for the 8.0 series; Hayabusa 4.6.0 (was 4.1.0); Zircolite 4.12.0 (was
+    4.10.2), with the SigmaHQ revision its own rulesets come from; DetectRaptor of
+    20 December.
+
+  `zeek` (9.0.2) was current. `byakugan` builds a commit of the engine that is
+  newer than the engine's last release.
+- **The images stay on the latest releases.** The new role
+  `get_sybers.godfir_build.godfir_pins` finds the latest release of every tool,
+  writes the pins and raises the version of each image that changed. The weekly
+  Update pins workflow runs it and opens the pull request. A third party's release
+  has to be 7 days old first; a pin is never lowered. `get_sybers.godfir_build`
+  0.3.0.
+- **`signatures` follows its tools.** Hayabusa 4.6 leaves out the rules that need
+  file or registry auditing unless it is asked for them, so the lane asks
+  (`--enable-sacl-rules`) and loses no detection. gomount's exit 2, some files of
+  an image could not be read, is a warning now and keeps the hits, as goyara's is.
+- **The contract tests of `godaemonhunter` and `gowindowlicker` work again.** They
+  looked for the output folders from before the flat layout, and for sources and
+  test data that left with the tools. They take both from the published modules
+  now, and hold a second run to the same files with the same content.
+- **Suricata 8 writes DNS events in another shape** in `eve.json`: `queries` is a
+  list, and `type` is `request` or `response`
+  ([its notes](https://docs.suricata.io/en/suricata-8.0.9/upgrade/8.0-dns-logging-changes.html)).
+  Alerts keep theirs.
 - **`byakugan v0.2.8`, `anamnesis v0.2.2`, `plaso v0.3.1`, `zeek v0.2.3`.** Their
   Dockerfiles changed, so their versions rise. The first builds in CI showed that
   two of them could no longer be built:

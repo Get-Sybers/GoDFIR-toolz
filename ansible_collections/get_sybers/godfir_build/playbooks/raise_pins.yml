@@ -1,0 +1,9 @@
+---
+- name: "GoDFIR | raise every image's tools to their latest release"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: "raise-pins | run the pins role"
+      ansible.builtin.include_role:
+        name: get_sybers.godfir_build.godfir_pins

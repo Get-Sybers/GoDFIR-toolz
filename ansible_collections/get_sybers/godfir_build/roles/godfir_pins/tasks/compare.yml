@@ -1,0 +1,25 @@
+---
+# In: godfir_pins_found.version and the pin (godfir_pins_file, godfir_pins_arg).
+# Out: godfir_pins_take, false for a release that is older than the pin.
+- name: "godfir-pins | the pin as it is"
+  ansible.builtin.set_fact:
+    godfir_pins_now: >-
+      {{ lookup('ansible.builtin.file', godfir_pins_tree ~ '/' ~ godfir_pins_file)
+         | regex_findall('(?m)^ARG ' ~ godfir_pins_arg ~ '=v?(.+)$') | first | default('') }}
+
+- name: "godfir-pins | the pin was read"
+  ansible.builtin.assert:
+    that:
+      - godfir_pins_now | length > 0
+    fail_msg: "{{ godfir_pins_file }} holds no line 'ARG {{ godfir_pins_arg }}=<version>'."
+    quiet: true
+
+- name: "godfir-pins | take the release unless it is older"
+  ansible.builtin.set_fact:
+    godfir_pins_take: "{{ godfir_pins_found.version is version(godfir_pins_now, '>=') }}"
+
+- name: "godfir-pins | what was found"
+  ansible.builtin.debug:
+    msg: >-
+      {{ godfir_pins_tool }}: {{ godfir_pins_now }} is pinned, {{ godfir_pins_found.version }} is the
+      latest release{{ '' if godfir_pins_take else ' that is old enough; the pin stays' }}.

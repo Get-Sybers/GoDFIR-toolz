@@ -31,9 +31,10 @@ import urllib.request
 
 # Pinned upstream addressing: ET Open, by Suricata engine version. ET publishes a
 # rolling tarball per version; we pin the VERSION path (stable), not the content
-# (it rolls daily — see the module docstring). To advance: bump _SURICATA_VER to
-# match the get-sybers/signatures image's Suricata engine.
-_SURICATA_VER = "7.0.10"
+# (it rolls daily — see the module docstring). ET keeps one address per release
+# series: bump _SURICATA_VER when the get-sybers/signatures image takes a new one
+# (its Dockerfile holds the engine to this series).
+_SURICATA_VER = "8.0"
 _ET_OPEN_URL = f"https://rules.emergingthreats.net/open/suricata-{_SURICATA_VER}/emerging.rules.tar.gz"
 _RULES_FILE = "suricata.rules"
 

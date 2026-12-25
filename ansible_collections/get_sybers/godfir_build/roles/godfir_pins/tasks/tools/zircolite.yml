@@ -1,0 +1,46 @@
+---
+- name: "godfir-pins | zircolite: its latest release"
+  ansible.builtin.include_tasks: github_release.yml
+  vars:
+    godfir_pins_repository: wagga40/Zircolite
+    godfir_pins_file: signatures/Dockerfile
+    godfir_pins_arg: ZIRCOLITE_VERSION
+
+# Records mode converts SigmaHQ's rules at the revision, and with the converter,
+# that this release's own rulesets were made with.
+- name: "godfir-pins | zircolite: what its rulesets were made from"
+  ansible.builtin.uri:
+    url: "https://raw.githubusercontent.com/wagga40/Zircolite/{{ godfir_pins_found.tag }}/rules/release-manifest.json"
+    return_content: true
+  register: godfir_pins_answer
+  until: godfir_pins_answer is succeeded
+  retries: 3
+  delay: 5
+  when: godfir_pins_take
+
+- name: "godfir-pins | zircolite: the image of signatures"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_zip: "Zircolite-{{ godfir_pins_found.version }}-linux"
+    godfir_pins_sigma: "{{ (godfir_pins_answer.content | from_json).sources.sigmahq }}"
+    godfir_pins_these:
+      - file: signatures/Dockerfile
+        arg: ZIRCOLITE_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: signatures/Dockerfile
+        arg: ZC_SHA_amd64
+        value: "{{ godfir_pins_found.sha256[godfir_pins_zip ~ '-x64.zip'] }}"
+      - file: signatures/Dockerfile
+        arg: ZC_SHA_arm64
+        value: "{{ godfir_pins_found.sha256[godfir_pins_zip ~ '-arm64.zip'] }}"
+      - file: signatures/Dockerfile
+        arg: SIGMA_COMMIT
+        value: "{{ godfir_pins_sigma.revision }}"
+      - file: signatures/sigma_records.requirements.txt
+        package: pySigma
+        value: "{{ godfir_pins_sigma.tools.pysigma }}"
+      - file: signatures/sigma_records.requirements.txt
+        package: pySigma-backend-sqlite
+        value: "{{ godfir_pins_sigma.tools['pysigma-backend-sqlite'] }}"
+  when: godfir_pins_take

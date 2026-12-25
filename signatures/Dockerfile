@@ -6,19 +6,22 @@
 # carries an embedded runtime that runs only Zircolite). Semantics, env
 # blocks and run docs: README.md.
 ARG BASE=debian:trixie-slim
-ARG HAYABUSA_VERSION=4.1.0
-ARG ZIRCOLITE_VERSION=4.10.2
+# YARA's release tag and the commit it names, which content-addresses the tree
+ARG YARA_VERSION=4.6.0
+ARG YARA_COMMIT=6d47342e825e59f5d8f20874d0778332bcec83a6
+ARG HAYABUSA_VERSION=4.6.0
+ARG ZIRCOLITE_VERSION=4.12.0
 # SigmaHQ at the revision the pinned Zircolite's own rulesets were converted
 # from (its rules/release-manifest.json), so raw and records mode run one
 # rules revision; the git commit id content-addresses the whole tree
-ARG SIGMA_COMMIT=5fe667d1135e87fd0172173004ef7de4199927e4
+ARG SIGMA_COMMIT=7e5653f48a85fd2e12f79f2ead7451776e49dce0
 ARG GO_IMAGE=golang:1.27-trixie
-ARG TOOL_VERSION=0.5.0
-ARG GOMOUNT_VERSION=0.4.0
+ARG TOOL_VERSION=0.5.1
+ARG GOMOUNT_VERSION=0.6.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.4.0
+ARG GODFIR_RELEASE=v0.4.1
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount); CGO-free (the stream verb links nothing;
@@ -29,12 +32,38 @@ ENV GOTOOLCHAIN=auto CGO_ENABLED=0
 RUN go install -trimpath -ldflags="-s -w -X main.version=${GOMOUNT_VERSION}" \
       github.com/Get-Sybers/gomount@v${GOMOUNT_VERSION}
 
-# goyara: cgo against libyara (headers from libyara-dev; runtime .so from the yara package)
+# YARA at its upstream release: the package of Debian's stable release trails
+# it. The options are the package's. goyara links the library, the yara
+# sub-tool and scan-list.sh run the program.
+FROM ${BASE} AS yara-build
+ARG YARA_VERSION
+ARG YARA_COMMIT
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates git autoconf automake libtool \
+        make gcc libc6-dev pkg-config flex bison libjansson-dev libmagic-dev libssl-dev; \
+    rm -rf /var/lib/apt/lists/*
+WORKDIR /src/yara
+RUN set -eux; \
+    git init -q .; \
+    git fetch -q --depth 1 https://github.com/VirusTotal/yara.git "${YARA_COMMIT}"; \
+    git -c advice.detachedHead=false checkout -q FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "${YARA_COMMIT}"; \
+    ./bootstrap.sh; \
+    ./configure --prefix=/usr/local --disable-static --with-crypto \
+        --enable-cuckoo --enable-magic --enable-macho --enable-dex; \
+    make -j "$(nproc)"; \
+    make install DESTDIR=/out
+# sanity gate: exactly the pinned version
+RUN LD_LIBRARY_PATH=/out/usr/local/lib /out/usr/local/bin/yara --version | grep -Fx "${YARA_VERSION}"
+
+# goyara: cgo against the libyara built above
 FROM ${GO_IMAGE} AS goyara-build
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends libyara-dev pkg-config; \
+    apt-get install -y --no-install-recommends pkg-config libjansson-dev libmagic-dev libssl-dev; \
     rm -rf /var/lib/apt/lists/*
+COPY --from=yara-build /out/usr/local/ /usr/local/
 WORKDIR /src/goyara
 COPY signatures/goyara/go.mod signatures/goyara/go.sum ./
 RUN go mod download
@@ -81,13 +110,20 @@ ARG DFIR_GID=2000
 ARG HAYABUSA_VERSION
 ARG TARGETARCH
 # pinned Hayabusa, downloaded + sha256-verified at build time (the release's own published checksums)
-ARG HB_SHA_amd64=ed2c4595f95b8e765d37f392212587304ce89ed7cfb6682b425a96d126ed67eb
-ARG HB_SHA_arm64=9a112ed5ead6850c0f7f1b2a18b2c9c71c6eddc469cc2e1a31f5ed1170afa628
+ARG HB_SHA_amd64=50a6edb61720e3b41130dd9e6346371c44be595d736c59a5296397b00f371d7b
+ARG HB_SHA_arm64=a99575062474f86ac1212572618833b4c65e929a2db8c55841dd2db1a42f1174
 RUN set -eux; \
+    # Suricata comes from Debian's backports, which carry upstream's newest
+    # release; the stable package is a major version behind
+    sed -i 's/^Suites: trixie trixie-updates$/& trixie-backports/' /etc/apt/sources.list.d/debian.sources; \
+    grep -q 'trixie-backports' /etc/apt/sources.list.d/debian.sources; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        yara suricata python3 python3-pip ca-certificates curl unzip \
-        ewf-tools ntfs-3g fuse3; \
+        python3 python3-pip ca-certificates curl unzip \
+        ewf-tools ntfs-3g fuse3 libjansson4 libmagic1t64 libssl3t64; \
+    apt-get install -y --no-install-recommends -t trixie-backports suricata; \
+    # sanity gate: the series suricata_rules.py takes its rules for
+    suricata -V | grep -Fq 'Suricata version 8.0.'; \
     case "${TARGETARCH:-amd64}" in \
       amd64) hbarch=x64;     hbsha="${HB_SHA_amd64}" ;; \
       arm64) hbarch=aarch64; hbsha="${HB_SHA_arm64}" ;; \
@@ -105,13 +141,16 @@ RUN set -eux; \
     # and the dfir-timeline command signatures-entry drives exists (hayabusa 4 renamed it)
     /opt/dxdfir/hayabusa/hayabusa help | head -n 1 | cut -d' ' -f1-2 | grep -Fqx "Hayabusa v${HAYABUSA_VERSION}"; \
     /opt/dxdfir/hayabusa/hayabusa dfir-timeline --help >/dev/null
+COPY --from=yara-build /out/usr/local/bin/yara /usr/local/bin/yara
+COPY --from=yara-build /out/usr/local/lib/libyara.so.10* /usr/local/lib/
+RUN ldconfig && yara --version
 # pinned Zircolite, the standalone release bundle (its own Python runtime,
 # dependencies and Sigma rulesets; LGPL-3.0-or-later, rules under their own
 # licences in rules/licenses/), downloaded + sha256-verified against the
 # release's SHA256SUMS. The signatures-entry `zircolite` sub-tool drives it.
 ARG ZIRCOLITE_VERSION
-ARG ZC_SHA_amd64=21c5a634672a47bcb6ceb81d94d1e67e3c51f09874bc3527da34e3746aa1b2fc
-ARG ZC_SHA_arm64=8f37b5f50f9bc614f3aff915a794a84e966562b8d8785c4006ba6cde03e80b6a
+ARG ZC_SHA_amd64=bf4b0e4c4de16e0ed854b1bbc313ea3f47d4c4a0569c5c6bd2d5d79ec502e680
+ARG ZC_SHA_arm64=cde76d909f37746e77cfa78fef941eb255515c67347a93282b1f495c9f33d3a1
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in \
       amd64) zcarch=linux-x64;   zcsha="${ZC_SHA_amd64}" ;; \

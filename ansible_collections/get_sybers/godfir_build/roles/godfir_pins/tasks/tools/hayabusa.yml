@@ -1,0 +1,24 @@
+---
+- name: "godfir-pins | hayabusa: its latest release"
+  ansible.builtin.include_tasks: github_release.yml
+  vars:
+    godfir_pins_repository: Yamato-Security/hayabusa
+    godfir_pins_file: signatures/Dockerfile
+    godfir_pins_arg: HAYABUSA_VERSION
+
+- name: "godfir-pins | hayabusa: the image of signatures"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_zip: "hayabusa-{{ godfir_pins_found.version }}-lin"
+    godfir_pins_these:
+      - file: signatures/Dockerfile
+        arg: HAYABUSA_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: signatures/Dockerfile
+        arg: HB_SHA_amd64
+        value: "{{ godfir_pins_found.sha256[godfir_pins_zip ~ '-x64-gnu.zip'] }}"
+      - file: signatures/Dockerfile
+        arg: HB_SHA_arm64
+        value: "{{ godfir_pins_found.sha256[godfir_pins_zip ~ '-aarch64-gnu.zip'] }}"
+  when: godfir_pins_take

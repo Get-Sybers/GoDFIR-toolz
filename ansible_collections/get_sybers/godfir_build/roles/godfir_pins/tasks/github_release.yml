@@ -1,0 +1,56 @@
+---
+# In: godfir_pins_repository, and the pin that names its version now
+# (godfir_pins_file, godfir_pins_arg). Out: godfir_pins_found.
+- name: "godfir-pins | ask GitHub for the releases"
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/{{ godfir_pins_repository }}/releases?per_page=30"
+    headers: "{{ godfir_pins_github_headers }}"
+    return_content: true
+  register: godfir_pins_answer
+  until: godfir_pins_answer is succeeded
+  retries: 3
+  delay: 5
+  no_log: "{{ godfir_pins_github_token | length > 0 }}"
+
+# The highest version, not the youngest: a project may still release for an
+# older line. Tags compare number by number, never by their letters.
+- name: "godfir-pins | the highest release that is old enough"
+  ansible.builtin.set_fact:
+    godfir_pins_tag: >-
+      {%- set best = namespace(tag='', key=[]) -%}
+      {%- for release in godfir_pins_answer.json
+            | rejectattr('draft') | rejectattr('prerelease')
+            | selectattr('tag_name', 'match', '^v?[0-9]+([.][0-9]+)*$')
+            | selectattr('published_at', 'le', godfir_pins_ripe_since) -%}
+        {%- set key = release.tag_name | regex_findall('[0-9]+') | map('int') | list -%}
+        {%- if key > best.key -%}
+          {%- set best.tag = release.tag_name -%}
+          {%- set best.key = key -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ best.tag }}
+
+- name: "godfir-pins | a release was found"
+  ansible.builtin.assert:
+    that:
+      - godfir_pins_tag | length > 0
+    fail_msg: >-
+      None of the newest 30 releases of {{ godfir_pins_repository }} is a plain
+      version that is {{ godfir_pins_min_age_days }} days old.
+    quiet: true
+
+- name: "godfir-pins | what that release holds"
+  ansible.builtin.set_fact:
+    godfir_pins_found:
+      tag: "{{ godfir_pins_tag }}"
+      version: "{{ godfir_pins_tag | regex_replace('^v', '') }}"
+      published_at: "{{ godfir_pins_release.published_at }}"
+      sha256: >-
+        {{ dict(godfir_pins_release.assets | map(attribute='name')
+                | zip(godfir_pins_release.assets | map(attribute='digest', default='')
+                      | map('regex_replace', '^sha256:', ''))) }}
+  vars:
+    godfir_pins_release: "{{ godfir_pins_answer.json | selectattr('tag_name', 'equalto', godfir_pins_tag) | first }}"
+
+- name: "godfir-pins | hold it against the pin"
+  ansible.builtin.include_tasks: compare.yml

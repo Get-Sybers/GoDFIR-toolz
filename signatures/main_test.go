@@ -242,6 +242,15 @@ func TestScanPipe(t *testing.T) {
 	if _, err := processScan(cfg, items[0], t.TempDir(), &bytes.Buffer{}); err == nil {
 		t.Error("goyara exit 1 must fail the item")
 	}
+	goyaraBinary = stub(t, "goyara", `cat >/dev/null; printf '{"rule":"a"}\n'`)
+	gomountBinary = stub(t, "gomount", `printf 'tar-bytes'; exit 2`)
+	if n, err := processScan(cfg, items[0], t.TempDir(), &bytes.Buffer{}); err != nil || n != 1 {
+		t.Errorf("gomount exit 2 must be a warning that keeps the hits: %d, %v", n, err)
+	}
+	gomountBinary = stub(t, "gomount", `printf 'tar-bytes'; exit 1`)
+	if _, err := processScan(cfg, items[0], t.TempDir(), &bytes.Buffer{}); err == nil {
+		t.Error("gomount exit 1 must fail the item")
+	}
 }
 
 // A UAC collection is a scan item when gomount identify confirms it: a zip of

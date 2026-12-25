@@ -1,0 +1,39 @@
+---
+# Zeek's package repository keeps the newest release only, so what it offers is
+# taken whatever its age: the version before it is gone.
+- name: "godfir-pins | zeek: ask its package repository"
+  ansible.builtin.uri:
+    url: "{{ godfir_pins_zeek_repository }}/Packages"
+    return_content: true
+  register: godfir_pins_answer
+  until: godfir_pins_answer is succeeded
+  retries: 3
+  delay: 5
+  vars:
+    godfir_pins_zeek_repository: >-
+      {{ lookup('ansible.builtin.file', godfir_pins_tree ~ '/zeek/Dockerfile')
+         | regex_findall('(?m)^ARG ZEEK_REPO=(.+)$') | first }}
+
+- name: "godfir-pins | zeek: the version it offers"
+  ansible.builtin.set_fact:
+    godfir_pins_found:
+      version: "{{ godfir_pins_answer.content | regex_findall('(?ms)^Package: zeek$.*?^Version: ([^ ]+?)$') | first }}"
+
+- name: "godfir-pins | zeek: hold it against the pin"
+  ansible.builtin.include_tasks: compare.yml
+  vars:
+    godfir_pins_file: zeek/Dockerfile
+    godfir_pins_arg: ZEEK_VERSION
+
+- name: "godfir-pins | zeek: its image"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: zeek/Dockerfile
+        arg: ZEEK_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: zeek/Dockerfile
+        arg: TOOL_VERSION
+        value: "{{ godfir_pins_found.version | regex_replace('-[^-]*$', '') }}"
+  when: godfir_pins_take
