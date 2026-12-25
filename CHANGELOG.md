@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
+  pinned to `v0.3.0`.**
+  - `ci.yml` is new. On every pull request it lints the whole tree, checks the
+    documentation, and holds a changed Dockerfile to a raised
+    `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
+    documentation or files no image is built from changed, it also builds all
+    eight images without a cache and scans each with Trivy.
+  - **A policy change:** a HIGH or CRITICAL finding that has a fix now fails the
+    pull request. A finding without a fix does not.
+  - `build-container.yml` stays the manual release behind the `production`
+    environment, for `linux/amd64`. It now runs from `main` only, refuses a
+    version that is published already before anybody is asked to approve,
+    pushes a candidate, scans that, and gives the same digest the version's
+    tag. Its build uses no cache.
+  - `docker-bake.hcl` is new: one target per image, which both workflows build
+    from. A new image is added there, in `images.yml` and in the `tool` list of
+    `build-container.yml`.
 - **Every image builds the latest release of its tools.** Raised:
   - `gomount v0.6.0`: gomount 0.6.0 (was 0.4.0), which reads ordinary archives
     too. The same gomount is baked into `signatures`, `plaso`, `gowindowlicker`
@@ -38,23 +55,6 @@
   list, and `type` is `request` or `response`
   ([its notes](https://docs.suricata.io/en/suricata-8.0.9/upgrade/8.0-dns-logging-changes.html)).
   Alerts keep theirs.
-- **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
-  pinned to `v0.3.0`.**
-  - `ci.yml` is new. On every pull request it lints the whole tree, checks the
-    documentation, and holds a changed Dockerfile to a raised
-    `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
-    documentation or files no image is built from changed, it also builds all
-    eight images without a cache and scans each with Trivy.
-  - **A policy change:** a HIGH or CRITICAL finding that has a fix now fails the
-    pull request. A finding without a fix does not.
-  - `build-container.yml` stays the manual release behind the `production`
-    environment, for `linux/amd64`. It now runs from `main` only, refuses a
-    version that is published already before anybody is asked to approve,
-    pushes a candidate, scans that, and gives the same digest the version's
-    tag. Its build uses no cache.
-  - `docker-bake.hcl` is new: one target per image, which both workflows build
-    from. A new image is added there, in `images.yml` and in the `tool` list of
-    `build-container.yml`.
 - **`byakugan v0.2.8`, `anamnesis v0.2.2`, `plaso v0.3.1`, `zeek v0.2.3`.** Their
   Dockerfiles changed, so their versions rise. The first builds in CI showed that
   two of them could no longer be built:
