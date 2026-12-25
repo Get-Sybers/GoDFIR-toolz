@@ -45,7 +45,7 @@ concurrency:
 
 jobs:
   changes:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@v0.3.0
     permissions:
       contents: read
     with:
@@ -78,7 +78,7 @@ jobs:
         scripts/*
 
   lint:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@v0.3.0
     permissions:
       contents: read
     with:
@@ -86,12 +86,9 @@ jobs:
         docker-bake.hcl .hadolint.yaml images.yml Makefile .ansible-lint
         .shellcheckrc .editorconfig-checker.json
         .github/pull_request_template.md .github/pinact.yaml .github/zizmor.yml
-      # TRIAL ONLY: pinact refuses the commit pin this trial has. It goes with
-      # the pin, once BalrogsGate v0.3.0 is released.
-      skip-hooks: no-commit-to-branch,markdownlint-cli2,pinact
 
   docs:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@v0.3.0
     permissions:
       contents: read
 
@@ -100,7 +97,7 @@ jobs:
   # our contract is major, a new capability in our code minor, everything else,
   # raises of a dependency included, patch).
   image-version:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@v0.3.0
     permissions:
       contents: read
     with:
@@ -113,7 +110,7 @@ jobs:
       - docs
     # Runs unless the plan said in so many words that it is not needed.
     if: needs.changes.outputs.run != 'false'
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@v0.3.0
     permissions:
       contents: read
     with:
@@ -128,7 +125,7 @@ jobs:
       - docs
       - image-version
       - image
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@4eca11e3da74d8bac30633a5d0abe551eb77b591d4a363c8b171c64dfef71366
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@v0.3.0
     permissions:
       contents: none
     with:

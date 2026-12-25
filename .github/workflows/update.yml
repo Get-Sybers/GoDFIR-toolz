@@ -1,0 +1,52 @@
+---
+# Weekly pin raise, so that nothing here falls behind: the pre-commit hook
+# revisions move to the newest release at least 7 days old and the `go`
+# directives to the newest Go, in one pull request. Dependabot raises the Go
+# modules and the BalrogsGate release tag. What an image installs is pinned in
+# its Dockerfile, where a raise is a new GODFIR_RELEASE and stays a decision.
+#
+# The pull request is opened with a fine-grained personal access token of the
+# repository's owner, kept as a secret of the environment `update-pins`, which
+# only the default branch may use. A pull request that changes this file runs
+# the updaters as it has them and opens nothing.
+name: Update pins
+
+on:
+  schedule:
+    - cron: "35 19 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/update.yml
+
+permissions:
+  contents: none
+
+jobs:
+  update:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-update.yml@v0.3.0
+    permissions:
+      contents: read
+    with:
+      # The newest Go release, written into every module without a toolchain
+      # line, and into the workspace that lists them.
+      command: |
+        for module in signatures signatures/goyara zeek; do
+          (cd "$module" && GOWORK=off go get go@latest toolchain@none && GOWORK=off go mod tidy) || exit 1
+        done
+        go work use
+      files: |
+        go.work
+        go.work.sum
+        signatures/go.mod
+        signatures/go.sum
+        signatures/goyara/go.mod
+        signatures/goyara/go.sum
+        zeek/go.mod
+        zeek/go.sum
+    secrets:
+      # Passed by name: the value is the environment's, and only the job that
+      # opens the pull request receives it.
+      UPDATE_PINS_TOKEN: ${{ secrets.UPDATE_PINS_TOKEN }}
