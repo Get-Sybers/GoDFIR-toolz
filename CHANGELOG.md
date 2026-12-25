@@ -2,9 +2,9 @@
 
 ## [Unreleased]
 
-- **`byakugan v0.2.9`: Elasticsearch takes the rows it refused.** The engine moves
-  to `64f5d61` (its #169 merge), and the image is built for it (`TOOL_VERSION`
-  0.5.0 → 0.6.0).
+- **`byakugan v0.2.10`: Elasticsearch takes the rows it refused.** The engine moves
+  to `01faed0` (its #171 merge), and the image is built for it (`TOOL_VERSION`
+  0.5.0 → 0.6.1). `v0.2.9` was never published.
   - **The published `v0.2.6` loses rows on the way to Elasticsearch**: every
     Windows logon (4624 and 4625), Zeek DNS queries, the processes of a memory
     image that have a SID, and its UDP sockets. The loader wrote to a name that
@@ -15,6 +15,11 @@
   - **A column of a row holds one kind of value** whatever the source wrote. A
     Sysmon process id was text in `car_process.jsonl` and is a number now. No id
     of a row changes.
+  - **`load` fails on a stream that was made without the engine's templates**, and
+    says what to do. Elasticsearch had guessed the types of its fields, and such a
+    load could end as `ok`. A new cluster needs `BYAKUGAN_LOAD_SETUP=1` once.
+  - The edge from a logon to its session is written once when the session it opened
+    is the one it was asked from. It was written twice.
   - The engine's `elastic/` tree is laid out by product now
     (`elasticsearch/templates/`, `kibana/dashboards/`): the descriptions in both
     copies of `contract.yml` say so. No variable, default, mount or exit code
