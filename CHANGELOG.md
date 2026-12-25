@@ -3,9 +3,10 @@
 ## [Unreleased]
 
 - **Every image builds the latest release of its tools.** Raised:
-  - `gomount v0.5.0`: gomount 0.5.0 (was 0.4.0), which reads ordinary archives
+  - `gomount v0.6.0`: gomount 0.6.0 (was 0.4.0), which reads ordinary archives
     too. The same gomount is baked into `signatures`, `plaso`, `gowindowlicker`
-    and `godaemonhunter`.
+    and `godaemonhunter`. The scan refused 0.5.0 for a flaw in a library
+    (CVE-2026-56851), which 0.6.0 fixes.
   - `godaemonhunter v0.4.2`: godaemonhunter 0.4.2 (was 0.4.1).
   - `gowindowlicker v0.3.2` and `plaso v0.3.2`: gomount alone. Their own tools
     were current (0.3.1 and 20261027).
@@ -13,7 +14,7 @@
     current.
   - `signatures v0.4.1`: YARA 4.6.0, built from its release tag (was Debian's
     4.5.2); Suricata 8.0.9 from Debian's backports (was 7.0.10), with ET Open's
-    rules for the 8.0 series; Hayabusa 4.6.0 (was 4.1.0); Zircolite 4.11.0 (was
+    rules for the 8.0 series; Hayabusa 4.6.0 (was 4.1.0); Zircolite 4.12.0 (was
     4.10.2), with the SigmaHQ revision its own rulesets come from; DetectRaptor of
     20 December.
 
@@ -29,6 +30,10 @@
   file or registry auditing unless it is asked for them, so the lane asks
   (`--enable-sacl-rules`) and loses no detection. gomount's exit 2, some files of
   an image could not be read, is a warning now and keeps the hits, as goyara's is.
+- **The contract tests of `godaemonhunter` and `gowindowlicker` work again.** They
+  looked for the output folders from before the flat layout, and for sources and
+  test data that left with the tools. They take both from the published modules
+  now, and hold a second run to the same files with the same content.
 - **Suricata 8 writes DNS events in another shape** in `eve.json`: `queries` is a
   list, and `type` is `request` or `response`
   ([its notes](https://docs.suricata.io/en/suricata-8.0.9/upgrade/8.0-dns-logging-changes.html)).

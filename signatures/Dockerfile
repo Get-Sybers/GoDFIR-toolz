@@ -10,14 +10,14 @@ ARG BASE=debian:trixie-slim
 ARG YARA_VERSION=4.6.0
 ARG YARA_COMMIT=6d47342e825e59f5d8f20874d0778332bcec83a6
 ARG HAYABUSA_VERSION=4.6.0
-ARG ZIRCOLITE_VERSION=4.11.0
+ARG ZIRCOLITE_VERSION=4.12.0
 # SigmaHQ at the revision the pinned Zircolite's own rulesets were converted
 # from (its rules/release-manifest.json), so raw and records mode run one
 # rules revision; the git commit id content-addresses the whole tree
-ARG SIGMA_COMMIT=97a340da810a1dc0a0f937caf462c912a9923528
+ARG SIGMA_COMMIT=7e5653f48a85fd2e12f79f2ead7451776e49dce0
 ARG GO_IMAGE=golang:1.27-trixie
 ARG TOOL_VERSION=0.5.1
-ARG GOMOUNT_VERSION=0.5.0
+ARG GOMOUNT_VERSION=0.6.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
@@ -149,8 +149,8 @@ RUN ldconfig && yara --version
 # licences in rules/licenses/), downloaded + sha256-verified against the
 # release's SHA256SUMS. The signatures-entry `zircolite` sub-tool drives it.
 ARG ZIRCOLITE_VERSION
-ARG ZC_SHA_amd64=461ff87d74f820d19ccd73a32dedfebd66232b30dcd165ce8ca1804209a5d55a
-ARG ZC_SHA_arm64=182205a315760ec0bfaa43860e4c1fbcebe23d3042a4f27c65af5e3044020efc
+ARG ZC_SHA_amd64=bf4b0e4c4de16e0ed854b1bbc313ea3f47d4c4a0569c5c6bd2d5d79ec502e680
+ARG ZC_SHA_arm64=cde76d909f37746e77cfa78fef941eb255515c67347a93282b1f495c9f33d3a1
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in \
       amd64) zcarch=linux-x64;   zcsha="${ZC_SHA_amd64}" ;; \
