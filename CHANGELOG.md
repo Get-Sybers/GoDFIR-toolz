@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- **`byakugan v0.2.9`: Elasticsearch takes the rows it refused.** The engine moves
+  to `64f5d61` (its #169 merge), and the image is built for it (`TOOL_VERSION`
+  0.5.0 → 0.6.0).
+  - **The published `v0.2.6` loses rows on the way to Elasticsearch**: every
+    Windows logon (4624 and 4625), Zeek DNS queries, the processes of a memory
+    image that have a SID, and its UDP sockets. The loader wrote to a name that
+    the templates made an alias, and Elasticsearch refuses a whole document for
+    that. The load ended as `partial`. The built trees have every row.
+  - **A case that is loaded already has to be loaded again**, because its streams
+    keep their old mapping. `byakugan/README.md` says how.
+  - **A column of a row holds one kind of value** whatever the source wrote. A
+    Sysmon process id was text in `car_process.jsonl` and is a number now. No id
+    of a row changes.
+  - The engine's `elastic/` tree is laid out by product now
+    (`elasticsearch/templates/`, `kibana/dashboards/`): the descriptions in both
+    copies of `contract.yml` say so. No variable, default, mount or exit code
+    changes.
 - **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
   pinned to `v0.3.0`.**
   - `ci.yml` is new. On every pull request it lints the whole tree, checks the

@@ -99,9 +99,9 @@ set with an operator one.
 | `BYAKUGAN_LOAD_ES_PASSWORD` | *(empty)* | Elasticsearch basic-auth password for push mode; ignored when `_ES_PASSWORD_FILE` is set |
 | `BYAKUGAN_LOAD_ES_PASSWORD_FILE` | *(empty)* | file holding the basic-auth password for push mode; wins over `_ES_PASSWORD` |
 | `BYAKUGAN_LOAD_ES_CA_FILE` | `/certs/ca/ca.crt` | CA bundle to verify the Elasticsearch TLS certificate in push mode; the default applies only when the `certs` mount is present, otherwise the system trust store is used |
-| `BYAKUGAN_LOAD_KIBANA_URL` | *(empty)* | empty = skip Kibana; set = also create the engine's **Byakugan Kibana space** (`/s/byakugan`, from its `elastic/dashboards/byakugan/space.json`) and import its saved objects (the `logs-car.*` data view, the CAR timeline dashboard) into it, push mode only, requires `_SETUP` |
+| `BYAKUGAN_LOAD_KIBANA_URL` | *(empty)* | empty = skip Kibana; set = also create the engine's **Byakugan Kibana space** (`/s/byakugan`, from its `elastic/kibana/dashboards/byakugan/space.json`) and import its saved objects (the `logs-car.*` data view, the CAR timeline dashboard) into it, push mode only, requires `_SETUP` |
 | `BYAKUGAN_LOAD_NAMESPACE` | `default` | the Elastic data-stream namespace: `logs-car.<object>-<namespace>`, `logs-car.rel-<namespace>`, `logs-car.inferred-<namespace>`, `logs-car.content-<namespace>` |
-| `BYAKUGAN_LOAD_SETUP` | `0` | `1/true/yes/on`: apply the engine's `logs-car.*` component/index templates (its baked `elastic/templates/`) before loading (and, with `_KIBANA_URL` set, the Byakugan Kibana space), push mode only |
+| `BYAKUGAN_LOAD_SETUP` | `0` | `1/true/yes/on`: apply the engine's `logs-car.*` component/index templates (its baked `elastic/elasticsearch/templates/`) before loading (and, with `_KIBANA_URL` set, the Byakugan Kibana space), push mode only |
 | `BYAKUGAN_LOAD_FORCE` | `0` | `1/true/yes/on`: re-render bundles and, in push mode, re-push even when the manifest/load report already show the run complete |
 | `BYAKUGAN_LOAD_ARGS` | *(empty)* | extra argv for the Elastic loader |
 | `BYAKUGAN_LOAD_LOG_LEVEL` | `info` | `error\|warn\|info\|debug`, stderr only |
@@ -243,6 +243,18 @@ once and exits — never a daemon.
   `SSOT/model/`; [its `elastic/README.md`](https://github.com/Get-Sybers/Byakugan/blob/main/elastic/README.md)
   documents the tree). A re-run with `_SETUP` is a no-op where the cluster
   already matches.
+
+**After an upgrade that raises the contract's version** (`contract.version` in
+`manifest.json`; it is 4 since `v0.2.9`), load each case again from its tree.
+Elasticsearch applies a template when it makes a stream, so a case that is loaded
+already keeps its old mapping. Delete its streams and its lookup index, then run
+`load` with `BYAKUGAN_LOAD_SETUP=1` and `BYAKUGAN_LOAD_FORCE=1`. The tree has
+everything that is in them.
+
+```sh
+curl -u elastic -X DELETE "https://<elasticsearch>:9200/_data_stream/logs-car.*-<case>"
+curl -u elastic -X DELETE "https://<elasticsearch>:9200/car-relationships-<case>"
+```
 
 ```sh
 # offline bundle mode: no network, ships the bundles for someone else to POST

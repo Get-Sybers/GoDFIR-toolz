@@ -13,15 +13,15 @@ ARG BASE=debian:trixie-slim
 ARG GO_BASE=golang:1.27-bookworm
 ARG BYAKUGAN_REPO=https://github.com/Get-Sybers/Byakugan
 # the ONE place the engine version is set; consumers build without a REF arg and
-# inherit it. Full commit SHA (immutable): the merge of Byakugan #165, on the
+# inherit it. Full commit SHA (immutable): the merge of Byakugan #169, on the
 # engine repo's SSOT branch, the restructure that replaces its main: the engine
 # is Go (byakugan #152) and its model is one schema (byakugan #158).
-ARG BYAKUGAN_REF=0bb53b477eeb9ea80809a24841068ae933ac65bf
-ARG TOOL_VERSION=0.5.0
+ARG BYAKUGAN_REF=64f5d6185160741c23a49aa74621718979e48af9
+ARG TOOL_VERSION=0.6.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.8
+ARG GODFIR_RELEASE=v0.2.9
 
 # Four static Go binaries, built the way the engine repo builds them (its
 # Makefile): the command, its stage binary, and the two readers it starts for a

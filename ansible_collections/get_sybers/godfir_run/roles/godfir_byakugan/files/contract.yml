@@ -179,9 +179,9 @@ env:
     desc: >-
       empty (default) skips Kibana; set = also create the engine's Byakugan
       Kibana space (id byakugan, from its baked
-      elastic/dashboards/byakugan/space.json) and import its saved objects
-      (the logs-car.* data view, the CAR timeline dashboard) into it, push
-      mode only, requires BYAKUGAN_LOAD_SETUP
+      elastic/kibana/dashboards/byakugan/space.json) and import its saved
+      objects (the logs-car.* data view, the CAR timeline dashboard) into it,
+      push mode only, requires BYAKUGAN_LOAD_SETUP
   BYAKUGAN_LOAD_NAMESPACE:
     required: false
     default: default
@@ -195,8 +195,8 @@ env:
     type: bool
     desc: >-
       1/true/yes/on applies the engine's logs-car.* component/index templates
-      (its baked elastic/templates/) before loading (and, with _KIBANA_URL
-      set, the Byakugan Kibana space); push mode only
+      (its baked elastic/elasticsearch/templates/) before loading (and, with
+      _KIBANA_URL set, the Byakugan Kibana space); push mode only
   BYAKUGAN_LOAD_FORCE:
     required: false
     default: "0"
