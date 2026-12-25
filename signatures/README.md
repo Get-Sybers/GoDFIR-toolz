@@ -8,13 +8,19 @@ backports, which carry upstream's newest release)
 is that version and provides `dfir-timeline`) **+ Zircolite** (the pinned
 [Zircolite](https://github.com/wagga40/Zircolite) release bundle, the same way:
 `ZIRCOLITE_VERSION` + `ZC_SHA_*`; the build runs it and checks its rulesets) **+ the gomount→goyara
-userspace NTFS scan pipe** (gomount built from its own top-level module, goyara from this directory's own module;
-[goyara](goyara/README.md) links libyara through cgo and has no image of its
+userspace NTFS scan pipe** ([goyara](https://github.com/Get-Sybers/DeezzDetections/blob/main/goyara/README.md)
+links libyara through cgo and has no image of its
 own). The DetectRaptor YARA merge and the ET Open Suricata ruleset are baked
 at build time — their terms: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 `sh`/`dash` stay as a declared deviation for the legacy
 per-file YARA loop (`/opt/dxdfir/scan-list.sh`); bash, python, ansible, apt,
 pip, sudo and setuid binaries are gone and the image runs as uid 2000.
+
+The lane's own code, signatures-entry, goyara, the rule importers and
+`scan-list.sh`, lives in [DeezzDetections](https://github.com/Get-Sybers/DeezzDetections).
+The build installs it from that repository's releases (`TOOL_VERSION`,
+`GOYARA_VERSION`), as it does gomount, and stops when [`contract.yml`](contract.yml)
+here says something else than the one that release of signatures-entry carries.
 
 The ENTRYPOINT is **signatures-entry**, a static Go dispatcher on the shared
 batch runtime ([`contract.yml`](contract.yml)): named with a sub-tool and
@@ -156,7 +162,7 @@ a parser output root in the Go lanes' flat layout,
 asset a target's parser wrote records for is one item, a Mac when `golaunchd`
 or `gofsevents` wrote records for it, else Linux. Nothing here parses a log:
 the parsers do, in their own native field names, and the rules are fitted to
-them at image build by [`sigma_records.py`](sigma_records.py). It converts
+them at image build by [`sigma_records.py`](https://github.com/Get-Sybers/DeezzDetections/blob/main/sigma_records.py). It converts
 SigmaHQ, at the revision the bundle's own rulesets come from
 (`SIGMA_COMMIT`), with pySigma's SQLite backend through one processing
 pipeline per record shape. The pipeline maps the rule's fields onto the
@@ -210,7 +216,7 @@ plain syslog yields nothing in raw mode.
 | `SIGNATURES_SCAN_MAX_BYTES` | `33554432` | goyara's per-file scan cap in bytes |
 
 Each image runs `gomount stream [--filter …] [--volume N] <image> | goyara
---rules <rules> --json - --max-bytes N` in-process; goyara's exit 2 (some
+--rules <rules> --json - --max-bytes N` in-process; exit 2 of either (some
 files unreadable) is a warning, the hits are kept.
 
 ## Output
@@ -260,8 +266,7 @@ docker run --rm … -v "$PWD/hosts:/input:ro" -v "$PWD/out:/output" \
   get-sybers/signatures:latest zircolite
 ```
 
-Builds with the repo root as context so `COPY hardening/harden.yml`, the
-`gomount/` module and this directory's own modules (`signatures` and `goyara/`) are in reach.
+Builds with the repo root as context so `COPY hardening/harden.yml` is in reach.
 `test/contract_test.sh` builds the image, runs `yara` over `test/fixtures/`
 (a small staged tree), `suricata` over its capture and `hayabusa` over its
 `.evtx` tree and `zircolite` over that `.evtx` host beside a synthetic Linux
@@ -269,8 +274,8 @@ host (`test/fixtures/linux/`: auditd with a rotation, Sysmon for Linux in
 syslog), and asserts the summary line, the exit codes, idempotency, the
 config-error exits, that `hayabusa`'s `timeline.jsonl` holds the detections
 the summary counts, and that `zircolite` detects in all three log families;
-the unit tests cover every sub-tool's discovery and processing with stub
-tools.
+the unit tests in [DeezzDetections](https://github.com/Get-Sybers/DeezzDetections) cover every
+sub-tool's discovery and processing with stub tools.
 
 ## argv pass-through (debug only)
 

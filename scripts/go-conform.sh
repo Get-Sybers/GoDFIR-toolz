@@ -6,10 +6,6 @@
 # go vet, go build, go test, a go:generate drift check, and a structural lint
 # (no exported Get* accessors). Exits non-zero on any failure.
 #
-# A module whose CGO backend is unavailable here (signatures/goyara needs
-# libyara) is reported and its build/test/vet skipped — CI with the library
-# present is the gate for it.
-#
 # Usage: scripts/go-conform.sh [module-dir ...]   (default: all workspace modules)
 # ==============================================================================
 set -uo pipefail
@@ -19,9 +15,8 @@ ROOT="$PWD"
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   OK=$'\033[38;5;172m'
   ERR=$'\033[38;5;167m'
-  DIM=$'\033[38;5;245m'
   RST=$'\033[0m'
-else OK='' ERR='' DIM='' RST=''; fi
+else OK='' ERR='' RST=''; fi
 pass=0
 fail=0
 ok() {
@@ -32,7 +27,6 @@ bad() {
   printf '%s[fail]%s %s\n' "$ERR" "$RST" "$*" >&2
   fail=$((fail + 1))
 }
-note() { printf '       %s%s%s\n' "$DIM" "$*" "$RST"; }
 
 WANT_PREFIX="github.com/Get-Sybers/GoDFIR-toolz"
 
@@ -42,14 +36,6 @@ modules() {
     printf '%s\n' "$@"; return
   fi
   go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p'
-}
-
-cgo_missing() { # module dir -> 0 if it needs a CGO library we lack
-  case "$1" in
-    */goyara) pkg-config --exists yara 2>/dev/null && return 1 || return 0 ;;
-    *) ;;
-  esac
-  return 1
 }
 
 mapfile -t MODS < <(modules "$@") # array preserves paths with spaces; no word-split/glob
@@ -78,12 +64,6 @@ for m in "${MODS[@]}"; do
   # no exported Get* accessors (go-standards.md §6)
   getters=$(grep -rnE 'func (\([^)]*\) )?Get[A-Z]' "$d" --include=*.go 2>/dev/null | grep -v '_test.go' || true)
   [[ -z "$getters" ]] || bad "$name: exported Get* accessor(s):"$'\n'"$getters"
-
-  if cgo_missing "$m"; then
-    note "$name: CGO backend unavailable here (needs libyara) — build/test run in CI"
-    ok "$name: static checks"
-    continue
-  fi
 
   if (cd "$d" && go vet ./...) 2>/tmp/gc.err; then
     ok "$name: vet"

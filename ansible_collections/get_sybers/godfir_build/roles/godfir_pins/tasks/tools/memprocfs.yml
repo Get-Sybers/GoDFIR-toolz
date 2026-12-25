@@ -6,6 +6,7 @@
     url: https://api.github.com/repos/ufrisk/MemProcFS/releases/latest
     headers: "{{ godfir_pins_github_headers }}"
     return_content: true
+  check_mode: false
   register: godfir_pins_answer
   until: godfir_pins_answer is succeeded
   retries: 3

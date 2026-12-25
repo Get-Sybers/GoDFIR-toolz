@@ -6,6 +6,7 @@ argument_specs:
       - Finds the latest release of each tool where its project publishes it,
         writes the pins into the Dockerfiles of a checkout, and raises
         GODFIR_RELEASE of every image that changed. A pin is never lowered.
+        In check mode it looks, and reports what it would raise.
       - Changes files of the checkout and nothing else. The weekly Update pins
         workflow runs it and opens the pull request.
     options:

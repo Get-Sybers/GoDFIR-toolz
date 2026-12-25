@@ -13,8 +13,6 @@ __pycache__/
 /godaemonhunter/godaemonhunter
 /gomount/gomount
 /gowindowlicker/gowindowlicker
-/signatures/signatures
-/signatures/goyara/goyara
 /zeek/zeek
 # ansible-galaxy install cache stubs (a collection install run from the repo root
 # lands deps in ansible_collections/ because collections_path leads with `.`)

@@ -12,6 +12,7 @@
   ansible.builtin.uri:
     url: "https://pypi.org/pypi/{{ item }}/json"
     return_content: true
+  check_mode: false
   register: godfir_pins_libraries
   until: godfir_pins_libraries is succeeded
   retries: 3

@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+- **`signatures v0.5.0`: its scanner comes from the releases of
+  [DeezzDetections](https://github.com/Get-Sybers/DeezzDetections).** That repository took
+  this code over on 22 December, and the image was still built from the copy here.
+  It installs `signatures-entry` 0.6.0 and goyara 0.1.1 from the published modules
+  now, and takes the rule importers and `scan-list.sh` from the same release.
+  - **The copy is gone** (`signatures/*.go`, `signatures/goyara/`, the importers).
+    The Dockerfile, the contract, the contract test and its fixtures stay.
+  - No variable, default, mount or exit code changes, and a disk image is read as
+    before. `SIGNATURES_SCAN_RULES` takes rules that YARA has compiled, too.
+  - **The build checks more.** It stops when YARA cannot compile one of the baked
+    rules, and when `contract.yml` says something else than the one of the release.
+    Suricata's rules are taken for the release series of the Suricata that was
+    installed.
+  - DetectRaptor is pinned by its commit in the Dockerfile, without a hash for
+    each file: the commit's id names every byte.
+  - The weekly raise looks for the newest release of both modules.
+    `raise_pins --check --diff` shows what a raise would change, and changes
+    nothing. `get_sybers.godfir_build` 0.3.1.
 - **`byakugan v0.2.9`: Elasticsearch takes the rows it refused.** The engine moves
   to `64f5d61` (its #169 merge), and the image is built for it (`TOOL_VERSION`
   0.5.0 → 0.6.0).

@@ -12,6 +12,7 @@
   ansible.builtin.uri:
     url: "https://raw.githubusercontent.com/wagga40/Zircolite/{{ godfir_pins_found.tag }}/rules/release-manifest.json"
     return_content: true
+  check_mode: false
   register: godfir_pins_answer
   until: godfir_pins_answer is succeeded
   retries: 3

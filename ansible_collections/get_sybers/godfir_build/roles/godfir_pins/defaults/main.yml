@@ -9,6 +9,8 @@ godfir_pins_tools:
   - memprocfs
   - plaso
   - zeek
+  - signatures_entry
+  - goyara
   - yara
   - hayabusa
   - zircolite

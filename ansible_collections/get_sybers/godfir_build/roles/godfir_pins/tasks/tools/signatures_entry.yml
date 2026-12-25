@@ -1,0 +1,19 @@
+---
+# The scanner's entrypoint: the root module of DeezzDetections. Its release also
+# holds the rule importers and the legacy loop that the image takes.
+- name: "godfir-pins | signatures_entry: its latest release"
+  ansible.builtin.include_tasks: go_module.yml
+  vars:
+    godfir_pins_module: github.com/Get-Sybers/DeezzDetections
+    godfir_pins_file: signatures/Dockerfile
+    godfir_pins_arg: TOOL_VERSION
+
+- name: "godfir-pins | signatures_entry: the image of signatures"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: signatures/Dockerfile
+        arg: TOOL_VERSION
+        value: "{{ godfir_pins_found.version }}"
+  when: godfir_pins_take

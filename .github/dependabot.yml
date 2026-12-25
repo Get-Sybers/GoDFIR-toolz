@@ -19,10 +19,7 @@ updates:
           - "*"
 
   - package-ecosystem: gomod
-    directories:
-      - /signatures
-      - /signatures/goyara
-      - /zeek
+    directory: /zeek
     schedule:
       interval: weekly
     cooldown:

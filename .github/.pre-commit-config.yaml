@@ -33,8 +33,6 @@ repos:
       - id: check-case-conflict
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
-        # copied into the image, where the Dockerfile sets its mode
-        exclude: ^signatures/scan-list\.sh$
       - id: check-illegal-windows-names
       - id: check-json
       - id: check-merge-conflict
