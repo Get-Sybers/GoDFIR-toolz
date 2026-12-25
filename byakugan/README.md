@@ -242,10 +242,12 @@ once and exits — never a daemon.
   `/opt/byakugan/elastic/` (rendered in the engine repo from its schema,
   `SSOT/model/`; [its `elastic/README.md`](https://github.com/Get-Sybers/Byakugan/blob/main/elastic/README.md)
   documents the tree). A re-run with `_SETUP` is a no-op where the cluster
-  already matches.
+  already matches. A new cluster needs it once: without the templates
+  Elasticsearch guesses the type of every field, so a stream that was made
+  without them counts as `failed`, and its error says what to do.
 
 **After an upgrade that raises the contract's version** (`contract.version` in
-`manifest.json`; it is 4 since `v0.2.9`), load each case again from its tree.
+`manifest.json`; it is 4 since `v0.2.10`), load each case again from its tree.
 Elasticsearch applies a template when it makes a stream, so a case that is loaded
 already keeps its old mapping. Delete its streams and its lookup index, then run
 `load` with `BYAKUGAN_LOAD_SETUP=1` and `BYAKUGAN_LOAD_FORCE=1`. The tree has
