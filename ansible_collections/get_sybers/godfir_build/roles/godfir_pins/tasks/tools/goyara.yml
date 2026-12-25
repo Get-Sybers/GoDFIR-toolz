@@ -1,0 +1,17 @@
+---
+- name: "godfir-pins | goyara: its latest release"
+  ansible.builtin.include_tasks: go_module.yml
+  vars:
+    godfir_pins_module: github.com/Get-Sybers/DeezzDetections/goyara
+    godfir_pins_file: signatures/Dockerfile
+    godfir_pins_arg: GOYARA_VERSION
+
+- name: "godfir-pins | goyara: the image of signatures"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: signatures/Dockerfile
+        arg: GOYARA_VERSION
+        value: "{{ godfir_pins_found.version }}"
+  when: godfir_pins_take

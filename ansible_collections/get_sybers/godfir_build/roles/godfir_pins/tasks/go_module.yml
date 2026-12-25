@@ -5,6 +5,7 @@
   ansible.builtin.uri:
     url: "https://proxy.golang.org/{{ godfir_pins_module | regex_replace('([A-Z])', '!\\1') | lower }}/@latest"
     return_content: true
+  check_mode: false
   register: godfir_pins_answer
   until: godfir_pins_answer is succeeded
   retries: 3

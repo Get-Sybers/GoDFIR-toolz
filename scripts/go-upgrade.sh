@@ -11,9 +11,6 @@
 # The hard limits — a dependency floor, a security minimum, an API ceiling —
 # are declared in go.mod and are the only thing that holds a version back.
 #
-# signatures/goyara needs libyara (CGO); it is skipped where the library is
-# absent and upgraded in CI.
-#
 # Usage: scripts/go-upgrade.sh [module-dir ...]
 # ==============================================================================
 set -uo pipefail
@@ -34,14 +31,6 @@ for m in "${MODS[@]}"; do
   d="$ROOT/${m#./}"
   name="${m#./}"
   [[ -f "$d/go.mod" ]] || continue
-  case "$name" in
-    */goyara)
-      pkg-config --exists yara 2>/dev/null || {
-        echo "skip $name (needs libyara)"; continue
-      }
-      ;;
-    *) ;;
-  esac
   echo ">> upgrading $name"
   (cd "$d" && go get -u ./... && go mod edit -go="$TOOLVER" && go mod tidy) \
     || {

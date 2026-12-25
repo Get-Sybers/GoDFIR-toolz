@@ -5,6 +5,7 @@
   ansible.builtin.uri:
     url: "{{ godfir_pins_zeek_repository }}/Packages"
     return_content: true
+  check_mode: false
   register: godfir_pins_answer
   until: godfir_pins_answer is succeeded
   retries: 3

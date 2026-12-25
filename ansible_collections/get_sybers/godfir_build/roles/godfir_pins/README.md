@@ -10,6 +10,8 @@ are a person's.
 GITHUB_TOKEN="$(gh auth token)" ansible-playbook get_sybers.godfir_build.raise_pins
 ```
 
+With `--check --diff` it looks, shows what it would raise, and changes nothing.
+
 Run it from the repository's root. GitHub's API answers few requests without a
 token; the token needs no permission.
 
@@ -22,19 +24,21 @@ token; the token needs no permission.
 | MemProcFS | `anamnesis` | GitHub, with the file's hash |
 | plaso | `plaso` | GitHub; its five sister libraries from PyPI, each the newest that was out when that plaso was |
 | Zeek | `zeek` | its package repository |
+| signatures-entry, goyara | `signatures` | the Go module proxy: two modules of DeezzDetections, each with its own releases |
 | YARA | `signatures` | GitHub, with the commit the tag names |
 | Hayabusa | `signatures` | GitHub, with the hash for each architecture |
 | Zircolite | `signatures` | GitHub, with the hashes; SigmaHQ's revision and the converter from its rule manifest |
-| DetectRaptor | `signatures` | its newest commit, with the hash of each file |
+| DetectRaptor | `signatures` | its newest commit |
 
 Not raised here:
 
-- **Suricata** is installed from Debian's backports, so every build takes the newest.
-  Its rules are taken for a release series; the build stops when the series changes.
+- **Suricata** is installed from Debian's backports, so every build takes the newest,
+  and its rules for the release series of the one installed.
 - **byakugan** builds a commit of the engine, which has no release of its present
   form. It gets a file in `tasks/tools/` once it has one.
 - **The `contract.yml` copies** of gomount, gowindowlicker and godaemonhunter: a new
-  release may change its contract, and gowindowlicker's copy differs on purpose.
+  release may change its contract, and gowindowlicker's copy differs on purpose. The
+  build of `signatures` stops when its copy says something else than the release's.
 
 ## Rules
 

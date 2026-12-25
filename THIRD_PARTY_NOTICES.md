@@ -118,9 +118,11 @@ file.
 
 ## DetectRaptor YARA content — fetched at the `signatures` image build
 
-[`signatures/detectraptor.py`](signatures/detectraptor.py) downloads the YARA
-rulesets from [mgreen27/DetectRaptor](https://github.com/mgreen27/DetectRaptor)
-— commit-pinned, per-asset sha256-verified — and merges them into the image at
+The build fetches the YARA rulesets of
+[mgreen27/DetectRaptor](https://github.com/mgreen27/DetectRaptor) at the commit
+`DETECTRAPTOR_COMMIT` names, checked against the fetched tree, and
+[`detectraptor.py`](https://github.com/Get-Sybers/DeezzDetections/blob/main/detectraptor.py)
+merges them into the image at
 `/opt/dxdfir/yara-rules/detectraptor/detectraptor.yar`. Terms are layered:
 
 - **DetectRaptor itself declares no repository-level licence.** Treat the
@@ -136,7 +138,7 @@ rulesets from [mgreen27/DetectRaptor](https://github.com/mgreen27/DetectRaptor)
 
 ## Emerging Threats Open (Suricata rules) — fetched at the `signatures` image build
 
-[`signatures/suricata_rules.py`](signatures/suricata_rules.py) downloads the
+[`suricata_rules.py`](https://github.com/Get-Sybers/DeezzDetections/blob/main/suricata_rules.py) downloads the
 [ET Open](https://rules.emergingthreats.net/open/) ruleset — the
 version-pinned tarball published per Suricata engine release — and
 concatenates its `*.rules` into the image at
@@ -176,7 +178,8 @@ layered:
   rules too, under the same DRL-1.1: a build stage fetches
   [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) at the commit the
   bundle's own rulesets come from (`SIGMA_COMMIT`, checked against the
-  fetched tree) and [`signatures/sigma_records.py`](signatures/sigma_records.py)
+  fetched tree) and
+  [`sigma_records.py`](https://github.com/Get-Sybers/DeezzDetections/blob/main/sigma_records.py)
   converts them with pySigma (LGPL-2.1, build stage only, not in the image)
   onto the Go parsers' record fields. SigmaHQ's licence file travels beside
   them as `LICENSE.SigmaHQ`; each converted rule keeps its title, id, author

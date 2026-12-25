@@ -11,6 +11,7 @@
   ansible.builtin.uri:
     url: "https://raw.githubusercontent.com/Get-Sybers/Anamnesis/{{ godfir_pins_found.tag }}/CHANGELOG.md"
     return_content: true
+  check_mode: false
   register: godfir_pins_answer
   until: godfir_pins_answer is succeeded
   retries: 3

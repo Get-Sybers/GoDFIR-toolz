@@ -4,17 +4,14 @@
 #
 # Container-image build/hardening conformance is SEPARATE tooling and is left
 # as-is: conform.sh (per-image framework checks) and build-all.sh (standalone
-# image build). signatures/goyara needs libyara (CGO); build/test/vet skip it
-# where the library is absent — CI with libyara is its gate.
+# image build).
 
 .PHONY: build test vet fmt fmt-check tidy generate conform go-conform upgrade
 
 MODULES = $(shell go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p')
 
-# skip a module needing a CGO library we lack (goyara/libyara)
 define run_go
 @set -e; for m in $(MODULES); do \
-	case $$m in */goyara) pkg-config --exists yara 2>/dev/null || { echo ">> $$m (skip: libyara absent)"; continue; };; esac; \
 	echo ">> $$m"; (cd $$m && $(1)); \
 done
 endef

@@ -101,7 +101,8 @@ byakugan alignment, the phased sequence — is
   pinned PyPI release, plus the psort wrapper
 - [signatures/](signatures/README.md) — `get-sybers/signatures`: the whole
   detection lane in one image (YARA + Suricata + Hayabusa + Zircolite, and
-  the gomount→goyara disk scan)
+  the gomount→goyara disk scan), its code installed from the releases of
+  [DeezzDetections](https://github.com/Get-Sybers/DeezzDetections)
 - [zeek/](zeek/README.md) — `get-sybers/zeek`: minimal hardened Zeek LTS for
   offline capture parsing, deterministically fetched and pinned
 - [anamnesis/](anamnesis/README.md) — `get-sybers/anamnesis`: anamnesis (pure-Go

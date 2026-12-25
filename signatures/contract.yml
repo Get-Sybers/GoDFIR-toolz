@@ -1,5 +1,8 @@
 ---
-# signatures/contract.yml — the single source of truth for how DX_DFIR drives this image.
+# contract.yml — the single source of truth for how DX_DFIR drives the image
+# get-sybers/signatures. signatures-entry carries this file (--print-contract).
+# GoDFIR-toolz keeps a copy for the lane that runs the image, and the image's
+# build stops when that copy differs from the one signatures-entry carries.
 tool: signatures
 image: get-sybers/signatures:latest
 entrypoint: multi-tool
@@ -16,8 +19,13 @@ subtools:
   - scan
   - zircolite
 components:
-  goyara: built inside this image from ./goyara (libyara via cgo); no image of its own
-  gomount: the static binary built from ../gomount, used by the scan sub-tool (and by hayabusa and zircolite to pull an image's logs)
+  goyara: >-
+    the YARA reader of gomount's tar stream, a module of
+    github.com/Get-Sybers/DeezzDetections (libyara via cgo); no image of its own
+  gomount: >-
+    the static binary of its published module (github.com/Get-Sybers/gomount),
+    used by the scan sub-tool (and by hayabusa and zircolite to pull an image's
+    logs)
   zircolite: >-
     the pinned Zircolite release bundle (github.com/wagga40/Zircolite,
     LGPL-3.0-or-later; its own Python runtime, dependencies and Sigma

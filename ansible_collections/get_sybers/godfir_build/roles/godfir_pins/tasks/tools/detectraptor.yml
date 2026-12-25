@@ -1,86 +1,43 @@
 ---
 # DetectRaptor's rules have no releases: the newest commit that is old enough
-# is the pin, with the hash of each file it is baked from.
-- name: "godfir-pins | detectraptor: ask GitHub for its newest commit"
+# is the pin. The commit's id names every byte of the rule files.
+- name: "godfir-pins | detectraptor: the pin as it is"
+  ansible.builtin.set_fact:
+    godfir_pins_now: >-
+      {{ lookup('ansible.builtin.file', godfir_pins_tree ~ '/signatures/Dockerfile')
+         | regex_findall('(?m)^ARG DETECTRAPTOR_COMMIT=([0-9a-f]{40})$') | first }}
+
+- name: "godfir-pins | detectraptor: ask GitHub for that commit, and for the newest"
   ansible.builtin.uri:
-    url: "https://api.github.com/repos/mgreen27/DetectRaptor/commits?per_page=1&until={{ godfir_pins_ripe_since }}"
+    url: "https://api.github.com/repos/mgreen27/DetectRaptor/commits?per_page=1&{{ item }}"
     headers: "{{ godfir_pins_github_headers }}"
     return_content: true
+  check_mode: false
   register: godfir_pins_answer
   until: godfir_pins_answer is succeeded
   retries: 3
   delay: 5
+  loop:
+    - "sha={{ godfir_pins_now }}"
+    - "until={{ godfir_pins_ripe_since }}"
   no_log: "{{ godfir_pins_github_token | length > 0 }}"
 
-- name: "godfir-pins | detectraptor: that commit, and the pin as it is"
+- name: "godfir-pins | detectraptor: both commits"
   ansible.builtin.set_fact:
-    godfir_pins_commit: "{{ godfir_pins_answer.json[0].sha }}"
-    godfir_pins_date: "{{ godfir_pins_answer.json[0].commit.committer.date[:10] }}"
-    godfir_pins_rules: "{{ godfir_pins_source | regex_findall('\"([a-z_]+[.]yar(?:[.]gz)?)\",\\n') }}"
-    godfir_pins_now: "{{ godfir_pins_source | regex_findall('(?m)^_PIN = \"([0-9a-f]+)\"  # master @ ([0-9-]+)$') | first }}"
-  vars:
-    godfir_pins_source: "{{ lookup('ansible.builtin.file', godfir_pins_tree ~ '/signatures/detectraptor.py') }}"
+    godfir_pins_commits: "{{ godfir_pins_answer.results | map(attribute='json') | map('first') }}"
 
 - name: "godfir-pins | detectraptor: what was found"
   ansible.builtin.debug:
     msg: >-
-      detectraptor: the commit of {{ godfir_pins_now[1] }} is pinned, the newest that is old enough is
-      of {{ godfir_pins_date }}.
+      detectraptor: the commit of {{ godfir_pins_commits[0].commit.committer.date[:10] }} is pinned, the
+      newest that is old enough is of {{ godfir_pins_commits[1].commit.committer.date[:10] }}.
 
-- name: "godfir-pins | detectraptor: take it, if it is newer"
-  when:
-    - godfir_pins_commit != godfir_pins_now[0]
-    - godfir_pins_date >= godfir_pins_now[1]
-  block:
-    - name: "godfir-pins | detectraptor: a place for its files"
-      ansible.builtin.tempfile:
-        state: directory
-        prefix: godfir-pins-
-      register: godfir_pins_scratch
-
-    - name: "godfir-pins | detectraptor: fetch each file"
-      ansible.builtin.get_url:
-        url: "https://raw.githubusercontent.com/mgreen27/DetectRaptor/{{ godfir_pins_commit }}/yara/{{ item }}"
-        dest: "{{ godfir_pins_scratch.path }}/{{ item }}"
-        mode: "0600"
-      register: godfir_pins_fetched
-      until: godfir_pins_fetched is succeeded
-      retries: 3
-      delay: 5
-      loop: "{{ godfir_pins_rules }}"
-
-    - name: "godfir-pins | detectraptor: hash each file"
-      ansible.builtin.stat:
-        path: "{{ godfir_pins_scratch.path }}/{{ item }}"
-        checksum_algorithm: sha256
-      register: godfir_pins_hashed
-      loop: "{{ godfir_pins_rules }}"
-
-    - name: "godfir-pins | detectraptor: the commit"
-      ansible.builtin.set_fact:
-        godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
-      vars:
-        godfir_pins_these:
-          - file: signatures/detectraptor.py
-            name: _PIN
-            regexp: '^_PIN = "[0-9a-f]+"  # master @ [0-9-]+$'
-            text: '_PIN = "{{ godfir_pins_commit }}"  # master @ {{ godfir_pins_date }}'
-
-    - name: "godfir-pins | detectraptor: the hash of each file"
-      ansible.builtin.set_fact:
-        godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
-      vars:
-        godfir_pins_these:
-          - file: signatures/detectraptor.py
-            name: "{{ item.item }}"
-            regexp: '"{{ item.item | regex_escape }}",\n        "[0-9a-f]{64}"'
-            text: "{{ '\"' ~ item.item ~ '\",\\n        \"' ~ item.stat.checksum ~ '\"' }}"
-      loop: "{{ godfir_pins_hashed.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-  always:
-    - name: "godfir-pins | detectraptor: clear the place away"
-      ansible.builtin.file:
-        path: "{{ godfir_pins_scratch.path }}"
-        state: absent
-      when: godfir_pins_scratch.path is defined
+- name: "godfir-pins | detectraptor: the image of signatures"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: signatures/Dockerfile
+        arg: DETECTRAPTOR_COMMIT
+        value: "{{ godfir_pins_commits[1].sha }}"
+  when: godfir_pins_commits[1].commit.committer.date >= godfir_pins_commits[0].commit.committer.date
