@@ -9,11 +9,11 @@ ARG BASE=python:3.14-slim
 # https://github.com/log2timeline/plaso): the build fetches exactly this ref
 ARG PLASO_VERSION=20261027
 ARG GO_IMAGE=golang:1.27-trixie
-ARG GOMOUNT_VERSION=0.4.0
+ARG GOMOUNT_VERSION=0.5.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.3.1
+ARG GODFIR_RELEASE=v0.3.2
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount), static (CGO off). log2timeline reads a UAC

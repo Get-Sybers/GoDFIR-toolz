@@ -1,7 +1,9 @@
 # `get-sybers/signatures` — the detection lane in one image
 
-One hardened image for the whole detection lane: **YARA + Suricata**
-(Debian) **+ Hayabusa** (pinned release zip, sha256-verified at build time —
+One hardened image for the whole detection lane: **YARA** (built from its
+release tag, `YARA_VERSION` + `YARA_COMMIT`) **+ Suricata** (from Debian's
+backports, which carry upstream's newest release)
+**+ Hayabusa** (pinned release zip, sha256-verified at build time —
 `HAYABUSA_VERSION` + `HB_SHA_*` build args; the build asserts the baked binary
 is that version and provides `dfir-timeline`) **+ Zircolite** (the pinned
 [Zircolite](https://github.com/wagga40/Zircolite) release bundle, the same way:
@@ -112,8 +114,10 @@ suricata also needs writable `/var/run/suricata` and `/var/log/suricata`
 
 Each item runs `hayabusa dfir-timeline --directory <item> --output
 <item dir>/timeline.jsonl --output-type jsonl --profile <profile> --no-wizard
---utc --quiet --quiet-errors --rules <rules>` from the baked hayabusa home
-(`dfir-timeline` is hayabusa 4's one timeline command; `--quiet-errors` keeps
+--enable-sacl-rules --utc --quiet --quiet-errors --rules <rules>` from the baked
+hayabusa home (`dfir-timeline` is hayabusa 4's one timeline command;
+`--enable-sacl-rules` keeps the rules that need file or registry auditing, which
+hayabusa leaves out unless asked; `--quiet-errors` keeps
 hayabusa from saving an error log under its home's `logs/`, read-only in the
 image, which would abort the scan on an unreadable `.evtx`). An image with no
 `.evtx` (a Linux or Mac disk) is an empty timeline, not a failure: hayabusa

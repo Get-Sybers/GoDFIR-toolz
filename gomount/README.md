@@ -61,6 +61,15 @@ filesystem surfaces as a Go error rather than a kernel fault, and the
 backend runs anywhere a Go binary runs, including containers with no
 `/dev/fuse`.
 
+An **ordinary archive** (ZIP and what is built on it, RAR, 7z, tar bare or
+compressed, a single compressed file, ISO 9660, UDF, CAB) reads as a volume as
+well, detected by content, archives inside archives in turn, with nothing
+unpacked to disk. What cannot be read is reported, never dropped: `encrypted`,
+`truncated`, `corrupt`, `unsupported` or `limit`, per member with `--jsonl` and
+counted in `stream`'s closing line on stderr. Three limits bound what one archive
+can cost: `--max-members`, `--max-unpacked` and `--max-depth`. The formats and
+the limits in full: [the tool's README](https://github.com/Get-Sybers/gomount#archives).
+
 ```text
 gomount ls     <image> [path]      list a directory (default: the volume root)
 gomount cat    <image> <path>      write a file's bytes to stdout
@@ -69,7 +78,7 @@ gomount tree   <image> [path]      list a subtree
 gomount browse <image>             navigate the volume interactively
 gomount identify <image>           print the resolved volume stack as JSON
 gomount timeline <image>           one JSONL row per (file, timestamp kind)
-gomount stream [--jsonl] <image>   walk the whole filesystem for tools
+gomount stream [--jsonl] <image>   walk the whole filesystem, or archive, for tools
 gomount materialise --out DIR [--set NAME]... [--select GLOB]... [--siblings] [--manifest] <image>
 ```
 
@@ -176,7 +185,7 @@ the `mount` verb additionally needs `--device /dev/fuse`.
 
 ## Output
 
-- `stream`: a tar archive on stdout, one regular-file entry per volume file (entry name = the file's volume path), or one JSON object per file with `--jsonl`.
+- `stream`: a tar archive on stdout, one regular-file entry per volume file (entry name = the file's volume path), or one JSON object per file with `--jsonl` (per member, whatever its type, for an archive); one JSON summary line on stderr.
 - `materialise`: `<out>/<volume-path>` at mode `0400` per pulled file, `residue/<kind>/<id>/<volume-path>` with `--residue`, plus `<out>/materialise.jsonl` with `--manifest`; ONE JSON summary line on stdout (`tool, subtool, version, status, inputs, processed, skipped, failed, records, outputs, exit, started, duration_s`, the batch contract every DX_DFIR lane gates on).
 - `mount`: a read-only NTFS mount at `--mount-point` held in the foreground until `umount`.
 - `ls`/`cat`/`stat`/`tree`/`browse`: the listing or bytes on stdout.
@@ -187,7 +196,7 @@ the `mount` verb additionally needs `--device /dev/fuse`.
 | --- | --- |
 | 0 | success |
 | 1 | read/stream verbs: usage or fatal error (unknown verb, missing image, unreadable volume, mount failure); `materialise`: nothing pulled (no artefact of the sets on the volume) |
-| 2 | `materialise`: config error (usage, unknown `--set`, bad `--select`, unwritable `--out`) |
+| 2 | `stream`: finished, but some of it could not be read (stderr says what, the summary's `errors` and `outcomes` how much); `materialise`: config error (usage, unknown `--set`, bad `--select`, unwritable `--out`) |
 | 3 | `materialise`: partial — the image could not be opened, or some files failed to copy (see stderr and the summary's `failures`) |
 
 ## Run

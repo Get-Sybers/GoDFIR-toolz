@@ -428,7 +428,9 @@ type hayabusaIndex struct {
 // previous timeline is removed first. --quiet-errors: hayabusa saves an error
 // log under its home's logs/, which is read-only in the image; without the
 // flag an unreadable .evtx aborts the whole scan (exit 101) instead of being
-// skipped.
+// skipped. --enable-sacl-rules: hayabusa leaves out the rules that need file or
+// registry auditing unless asked; whether a host had it is in its evidence, so
+// the lane asks.
 func processHayabusa(cfg *batchConfig, item, itemDir string, w io.Writer) (int, error) {
 	// a disk image: its event logs come off the OS volume into scratch first,
 	// the scratch tree is the directory hayabusa reads, and it goes after
@@ -452,7 +454,7 @@ func processHayabusa(cfg *batchConfig, item, itemDir string, w io.Writer) (int, 
 		return 0, json.NewEncoder(w).Encode(hayabusaIndex{Timeline: "timeline.jsonl", Records: 0})
 	}
 	args := []string{"dfir-timeline", "--directory", item, "--output", out, "--output-type", "jsonl",
-		"--profile", cfg.env("PROFILE", "verbose"), "--no-wizard", "--utc", "--quiet", "--quiet-errors",
+		"--profile", cfg.env("PROFILE", "verbose"), "--no-wizard", "--enable-sacl-rules", "--utc", "--quiet", "--quiet-errors",
 		"--rules", cfg.env("RULES", defaultHayabusaRules)}
 	args = append(args, strings.Fields(cfg.env("ARGS", ""))...)
 	code, err := runTool(cfg, hayabusaHome, hayabusaBinary, args...)
@@ -978,8 +980,8 @@ func discoverScan(cfg *batchConfig) ([]string, error) {
 
 // processScan streams every file of one image's volume — or a UAC
 // collection's [root]/ tree — out of gomount and through goyara in-process,
-// writing goyara's hit records to w. goyara's exit 2 (the scan completed but
-// some files could not be read) is a warning, not a failure.
+// writing goyara's hit records to w. Exit 2, of gomount or of goyara (it
+// finished, but some files could not be read), is a warning, not a failure.
 func processScan(cfg *batchConfig, item, _ string, w io.Writer) (int, error) {
 	mountArgs := []string{"stream"}
 	if f := cfg.env("FILTER", ""); f != "" {
@@ -1021,7 +1023,11 @@ func processScan(cfg *batchConfig, item, _ string, w io.Writer) (int, error) {
 	scanErr := scan.Wait()
 	mountErr := mount.Wait()
 	if mountErr != nil {
-		return counter.n, fmt.Errorf("gomount stream: %w", mountErr)
+		if exitErr, ok := mountErr.(*exec.ExitError); ok && exitErr.ExitCode() == 2 {
+			cfg.logf(logWarn, "%s: gomount could not read every file (exit 2); the hits in what it read are kept", item)
+		} else {
+			return counter.n, fmt.Errorf("gomount stream: %w", mountErr)
+		}
 	}
 	if scanErr != nil {
 		if exitErr, ok := scanErr.(*exec.ExitError); ok && exitErr.ExitCode() == 2 {

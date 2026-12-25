@@ -12,10 +12,10 @@ ARG BASE=debian:trixie-slim
 ARG ANAMNESIS_REF=v1.1.2
 # MemProcFS pin: the release TAG is major.minor but the asset name carries the full
 # patch + date stamp — bump tag, asset and checksum together
-ARG MEMPROCFS_VERSION=5.18.11
-ARG MEMPROCFS_TAG=v5.18
-ARG MEMPROCFS_ASSET=MemProcFS_files_and_binaries_v5.18.11-linux_x64-20260914.tar.gz
-ARG MEMPROCFS_SHA256=55648725838cae111c428131b619845b88fee45be61ea2d962e869ec0e8012aa
+ARG MEMPROCFS_VERSION=5.19.7
+ARG MEMPROCFS_TAG=v5.19
+ARG MEMPROCFS_ASSET=MemProcFS_files_and_binaries_v5.19.7-linux_x64-20261219.tar.gz
+ARG MEMPROCFS_SHA256=4e1c45fd0fe84d445c548849f15bedc947dd39c70c788fd0c7bd28edfd283571
 ARG DFIR_UID=2000
 ARG DFIR_GID=2000
 # what the engine binary self-reports (`anamnesis --version`); the module tag
@@ -24,7 +24,7 @@ ARG TOOL_VERSION=2.0.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.2
+ARG GODFIR_RELEASE=v0.2.3
 
 # glibc builder, NOT alpine: purego's cgo-free dlopen still links libc, so the
 # binary carries a dynamic loader reference — built on musl it cannot exec on
