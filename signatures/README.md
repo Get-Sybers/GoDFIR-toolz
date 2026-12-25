@@ -19,7 +19,7 @@ batch runtime ([`contract.yml`](contract.yml)): named with a sub-tool and
 nothing else, it self-orchestrates that sub-tool from the sub-tool's own env
 block and prints one JSON summary line.
 
-```
+```text
 signatures-entry yara       staged trees   -> YARA hits per target
 signatures-entry suricata   captures       -> EVE JSON per capture
 signatures-entry hayabusa   .evtx trees    -> sigma detections per tree
@@ -65,21 +65,21 @@ Every sub-tool reads the reserved variables under its own prefix, plus `_ARGS`
 (extra argv appended to the tool's command line, space-separated):
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SIGNATURES_<SUBTOOL>_INPUT_DIR` | `/input` | the sub-tool's input tree |
 | `SIGNATURES_<SUBTOOL>_OUT_DIR` | `/output` | output root, one folder per item |
 | `SIGNATURES_<SUBTOOL>_WORK_DIR` | `/work` | scratch (writable tmpfs) |
 | `SIGNATURES_<SUBTOOL>_FORCE` | `0` | `1/true/yes/on`: rerun items that already have valid output |
 | `SIGNATURES_<SUBTOOL>_FORMAT` | `json` | record format; `json` (JSONL) is the only format |
 | `SIGNATURES_<SUBTOOL>_ARGS` | *(empty)* | extra argv for the tool |
-| `SIGNATURES_<SUBTOOL>_LOG_LEVEL` | `info` | `error|warn|info|debug`, stderr only |
+| `SIGNATURES_<SUBTOOL>_LOG_LEVEL` | `info` | `error\|warn\|info\|debug`, stderr only |
 
 `yara` — `SIGNATURES_YARA_INPUT_DIR`, `SIGNATURES_YARA_OUT_DIR`,
 `SIGNATURES_YARA_WORK_DIR`, `SIGNATURES_YARA_FORCE`, `SIGNATURES_YARA_FORMAT`,
 `SIGNATURES_YARA_ARGS`, `SIGNATURES_YARA_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SIGNATURES_YARA_RULES` | `/opt/dxdfir/yara-rules/detectraptor/detectraptor.yar` | the ruleset; a mounted operator ruleset overrides the baked DetectRaptor merge |
 
 Each target is scanned with `yara -w -s -N -r <rules> <target>`; match and
@@ -91,7 +91,7 @@ no-match both succeed, any yara error fails the item.
 `SIGNATURES_SURICATA_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SIGNATURES_SURICATA_RULES` | `/opt/dxdfir/suricata-rules/suricata.rules` | the ruleset (`-S`); a mounted file overrides the baked ET Open merge |
 | `SIGNATURES_SURICATA_SET` | *(empty)* | comma- or space-separated `key=value` tuning entries passed as `--set` (`HOME_NET=…`) |
 
@@ -106,7 +106,7 @@ suricata also needs writable `/var/run/suricata` and `/var/log/suricata`
 `SIGNATURES_HAYABUSA_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SIGNATURES_HAYABUSA_RULES` | `/opt/dxdfir/hayabusa/rules` | the sigma rules directory; a mounted directory overrides the baked set |
 | `SIGNATURES_HAYABUSA_PROFILE` | `verbose` | output profile; `verbose` carries the MITRE ATT&CK columns |
 
@@ -125,7 +125,7 @@ is not run (it exits 1 on a tree with no `.evtx`).
 `SIGNATURES_ZIRCOLITE_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SIGNATURES_ZIRCOLITE_SOURCE` | `raw` | `raw`: the logs themselves, read by Zircolite's own parsers; `records`: what the Go parsers already emitted (below); anything else is a config error |
 | `SIGNATURES_ZIRCOLITE_RECORDS_RULES` | `/opt/dxdfir/zircolite/records` | records mode: the rulesets and `records.json` manifest `sigma_records.py` writes; a mounted directory it built from other Sigma overrides the baked one |
 | `SIGNATURES_ZIRCOLITE_WINDOWS_RULESET` | `/opt/dxdfir/zircolite/rules/rules_windows_merged.json` | the ruleset for `.evtx`: Zircolite's default (SigmaHQ, Sysmon and the generic Windows channels); any `rules_*_windows_*.json` the bundle ships, or a mounted one |
@@ -162,7 +162,7 @@ dropped rather than half-matched, even when that field sits only in a filter.
 It writes one ruleset per target and `records.json`:
 
 | Target | Platform | Records (parser) | SigmaHQ rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `auditd_exec` | Linux | execve events (`goauditd`: `Exe`, `Proctitle`, `PID`, `PPID`, `Cwd`) | `process_creation` (122) |
 | `linux_command` | Linux | sudo and cron command lines (`gosyslog`, `gojournal`), shell history (`goshell`) | `process_creation` reading only the command line (13) |
 | `linux_sudo` | Linux | typed sudo lines (`gosyslog`, `gojournal`) | `service: sudo` (1) |
@@ -180,7 +180,7 @@ and mounting the result as `SIGNATURES_ZIRCOLITE_RECORDS_RULES`.
 **Coverage across Windows, Linux and macOS.**
 
 | Platform | Raw mode (Zircolite's parsers, its own rulesets) | Records mode (the Go parsers' records, SigmaHQ fitted at build) |
-|---|---|---|
+| --- | --- | --- |
 | Windows | `.evtx` (Security, System, Sysmon, PowerShell, …): `rules_windows_merged.json` | not yet |
 | Linux | auditd (`audit.log*`) and Sysmon for Linux (`syslog*`/`messages*`): `rules_linux.json` | execve events, sudo/cron command lines, shell history, syslog and journal keywords |
 | macOS | none: Zircolite has no macOS parser and its rulesets no macOS rules | shell history |
@@ -199,7 +199,7 @@ plain syslog yields nothing in raw mode.
 `SIGNATURES_SCAN_ARGS`, `SIGNATURES_SCAN_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SIGNATURES_SCAN_RULES` | `/opt/dxdfir/yara-rules/detectraptor/detectraptor.yar` | goyara's ruleset (`--rules`) |
 | `SIGNATURES_SCAN_FILTER` | *(empty)* | gomount `--filter` glob over the volume paths to stream; empty = every file |
 | `SIGNATURES_SCAN_VOLUME` | `0` | 1-based volume to stream; `0` = gomount's choice (a disk image's largest NTFS volume; a UAC collection's `[root]`) |
@@ -217,7 +217,7 @@ the sub-tool is written last and marks the item done; an item whose file
 exists is skipped on the next run unless `FORCE` is set.
 
 | Sub-tool | Per item | `records` |
-|---|---|---|
+| --- | --- | --- |
 | `yara` | `<OUT_DIR>/<item>/yara.jsonl` — `{tool, rule, tags, target, strings[{offset,name,data}]}` per hit | hits |
 | `suricata` | `<OUT_DIR>/<item>/eve.json` + suricata's own logs + `suricata.jsonl` (index) — `<item>` drops the capture extension (`cap.pcap` → `cap/`; two captures differing only by extension keep their full names) | EVE lines |
 | `hayabusa` | `<OUT_DIR>/<item>/timeline.jsonl` + `hayabusa.jsonl` (index) | detections |
@@ -233,7 +233,7 @@ to stderr.
 ## Exit codes
 
 | Code | Status | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `ok` | every item processed, or already up to date |
 | 1 | `nothing` | no input found, or every item failed |
 | 2 | `config_error` | no sub-tool named, bad variable, missing or unreadable input, unwritable output |

@@ -8,7 +8,7 @@ Every tool lives in `GoDFIR-toolz/<tool>/`. A tool is **framework-compliant**
 only when every MUST file is present and the tool passes the CI gate
 ([06](06-verification-gate.md)).
 
-```
+```text
 <tool>/
 ├── Dockerfile            # MUST — multi-stage, hardened final stage (05)
 ├── contract.yml          # MUST — the machine-readable env-var + I/O contract (03)
@@ -29,7 +29,7 @@ The shared files at the repository root. Those marked *present* exist today;
 the framework formalizes them. Those marked *MUST ADD* are introduced by the
 migration ([10](10-migration-roadmap.md)).
 
-```
+```text
 GoDFIR-toolz/
 ├── images.yml                 # MUST ADD (moves here from DX_DFIR) — the inventory (§7.5)
 ├── hardening/

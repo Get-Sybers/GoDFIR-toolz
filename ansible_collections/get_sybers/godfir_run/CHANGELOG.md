@@ -4,7 +4,9 @@ All notable changes to `get_sybers.godfir_run` are documented here
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
 
 ## [0.1.0] - 2026-09-29
+
 ### Added
+
 - `godfir_images` gained the `audit` entry point (full namespace inventory
   audit) and a manifest-membership gate in `verify`; it ships `images.yml`
   under `files/` (override with `godfir_images_manifest_path`) so both run

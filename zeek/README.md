@@ -22,14 +22,14 @@ number is one item.
 ## Env
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `ZEEK_INPUT_DIR` | `/input` | capture tree, recursed |
 | `ZEEK_OUT_DIR` | `/output` | output root, one folder per capture |
 | `ZEEK_WORK_DIR` | `/work` | scratch (writable tmpfs); zeek-run needs none but honours it |
 | `ZEEK_FORCE` | `0` | `1/true/yes/on`: rerun captures that already have valid output |
 | `ZEEK_FORMAT` | `json` | `json`: LogAscii JSON with ISO-8601 timestamps, logs renamed `*.json`; `tsv`: zeek's default tab-separated `*.log` |
 | `ZEEK_SCRIPTS` | *(empty)* | space-separated extra zeek argv appended after `-C -r <capture>`: scripts to load and option assignments, e.g. `local Log::default_rotation_interval=0sec` |
-| `ZEEK_LOG_LEVEL` | `info` | `error|warn|info|debug`, stderr only |
+| `ZEEK_LOG_LEVEL` | `info` | `error\|warn\|info\|debug`, stderr only |
 
 Each capture is parsed with `zeek -C -r <capture> [LogAscii::use_json=T
 LogAscii::json_timestamps=JSON::TS_ISO8601] <ZEEK_SCRIPTS>` from inside its
@@ -57,7 +57,7 @@ output and errors go to stderr.
 ## Exit codes
 
 | Code | Status | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `ok` | every capture processed, or already up to date |
 | 1 | `nothing` | no capture found, or every capture failed |
 | 2 | `config_error` | bad variable, missing or unreadable input, unwritable output |

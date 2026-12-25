@@ -10,7 +10,7 @@
 set -eu
 fail=0
 while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    yara -w -s -N /index.yar "$f" || fail=1
-done < /list.txt
+  [ -n "$f" ] || continue
+  yara -w -s -N /index.yar "$f" || fail=1
+done </list.txt
 exit "$fail"

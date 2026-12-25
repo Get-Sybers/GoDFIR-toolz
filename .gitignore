@@ -20,3 +20,5 @@ __pycache__/
 # lands deps in ansible_collections/ because collections_path leads with `.`)
 ansible_collections/*.info/
 ansible_collections/community/
+# lychee's cache of checked links
+.lycheecache

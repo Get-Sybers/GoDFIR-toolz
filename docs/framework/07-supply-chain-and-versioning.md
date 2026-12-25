@@ -18,7 +18,7 @@ Every input to a build is pinned and verified before it is used. A build that
 cannot verify an input fails.
 
 | Input | Pinned by | Verified by |
-|---|---|---|
+| --- | --- | --- |
 | Go toolchain | `GO_VERSION` build-arg (image tag) | pinned tag; `GOTOOLCHAIN=local` where the build stays offline |
 | Go module graph | `go.mod` / `go.sum` | `go mod download` checks every module against `go.sum` |
 | base images | tag in the Dockerfile `FROM` | pinned tag; refreshed deliberately, never floating |
@@ -35,7 +35,7 @@ Every image carries the label set of [§5.7](05-hardening-standard.md). The
 version-bearing labels are:
 
 | Label | Value |
-|---|---|
+| --- | --- |
 | `org.opencontainers.image.version` | the per-image version; bumped when the tool's behaviour or contract changes |
 | `org.opencontainers.image.revision` | the GoDFIR-toolz commit sha the image was built from |
 | `com.get-sybers.godfir-release` | the GoDFIR-toolz release tag (e.g. `2026.09`), stamped on the whole matrix in one release |
@@ -53,7 +53,7 @@ either way (§7.5).
 
 The release job produces four artifacts:
 
-```
+```text
 godfir-toolz-<release>.tar              # docker save of every image in images.yml
 godfir-toolz-<release>.tar.sha256       # checksum of the tarball, for transfer integrity
 godfir-toolz-<release>.RELEASE.yml      # the checksum manifest (below)
@@ -138,7 +138,7 @@ The preflight is cheap, offline, and never re-opens image internals.
 ## 7.7 Exactly what the consumer checks
 
 | Check | How | Passes when |
-|---|---|---|
+| --- | --- | --- |
 | bundle integrity | `sha256sum -c` on the tarball | the checksum matches |
 | image identity | `docker image inspect --format '{{.Id}}' <image>` | equals the manifest `id` for that image |
 | release | label `com.get-sybers.godfir-release` | equals the pinned release |

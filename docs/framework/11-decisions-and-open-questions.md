@@ -8,7 +8,7 @@ These are design facts of the standard. Each is stated in full where the
 table points.
 
 | # | Decision | Where |
-|---|---|---|
+| --- | --- | --- |
 | 1 | GoDFIR-toolz owns hardening end-to-end, including its verification; per-image checks live in GoDFIR-toolz CI and leave DX_DFIR | [01](01-architecture-and-boundary.md), [06](06-verification-gate.md) |
 | 2 | The environment contract is the primary interface; argv is a debug pass-through the consumer never uses | [§3.1](03-environment-contract.md), [§4.2](04-self-orchestration.md) |
 | 3 | The exit-code table is `0/1/2/3` with `3` = partial; anamnesis's `0/1/2` remain valid and `3` is additive; Go tools remap argv-mode partial `2`→`3` in batch mode | [§3.5](03-environment-contract.md) |

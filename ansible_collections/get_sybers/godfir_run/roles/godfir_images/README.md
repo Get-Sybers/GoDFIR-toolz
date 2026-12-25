@@ -26,18 +26,22 @@ The lanes and each tool's `contract.yml` reference the **local** name
 `{{ godfir_images_registry }}/<tool>:<release>` (the image's `release:`) and
 tags it to that local name, so nothing downstream carries a registry-qualified
 ref and the contract machinery is unchanged; the default registry is
-`ghcr.io/get-sybers/godfir-toolz`. When the manifest records the image's
-`digest:` — the content digest the Build & Push workflow pushed for that
-release — the freshly pulled image is then **verified** against it: its
+`ghcr.io/get-sybers/godfir-toolz`. The `release:` is the one source of an
+image's tag, kept in step with its Dockerfile's `GODFIR_RELEASE`: releases move
+per image, never as one floating tag (standards §31). When the manifest records
+the image's `digest:` — the content digest the Build & Push workflow pushed for
+that release — the freshly pulled image is then **verified** against it: its
 `RepoDigests` must carry `{{ godfir_images_registry }}/<tool>@<digest>`, so a
 moved tag is caught and the content refused. A **present** image is held to the
 same digest: when its `RepoDigests` do not carry the recorded `digest:` it is
 re-pulled by its release tag and re-verified, so a stale local `:latest` (a
 dev-built or superseded image) cannot slip the gate. Pulling by the readable tag
 and verifying the digest keeps the local `:<release>` tag while still pinning to
-the exact bytes the release build pushed. Point `godfir_images_registry` at a mirror
+the exact bytes the release build pushed. An image with no recorded digest is
+pulled by tag and not verified. Point `godfir_images_registry` at a mirror
 to move the whole family at once; set `godfir_images_tag` to pull every image at
-one tag instead (an older wave, a fixture) — it bypasses the digest check.
+one tag instead (an older wave, a fixture; never `latest`) — it bypasses the
+digest check.
 
 There is no build path and no tar load/save here: image delivery is registry
 pull. Building and the offline air-gap packaging live elsewhere

@@ -15,7 +15,7 @@ JSON summary line.
 
 ## The sub-tool is the parameter
 
-```
+```text
 gowindowlicker                     every parser (the default sweep)
 gowindowlicker <subtool>           one parser's env-driven batch mode, under
                                    its canonical <SUBTOOL>_* block
@@ -34,7 +34,7 @@ documenting what it parses, its `<SUBTOOL>_*` env block and its record
 shapes:
 
 | Sub-tool | Parses |
-|---|---|
+| --- | --- |
 | [`goprefetch`](https://github.com/Get-Sybers/gowindowlicker/-/blob/main/prefetch/README.md) | Windows Prefetch: XP→Win11 `.pf`, MAM decompression in pure Go |
 | [`goese`](https://github.com/Get-Sybers/gowindowlicker/-/blob/main/ese/README.md) | ESE databases: SRUM `SRUDB.dat` (IdMap/SID enrichment) and SUM `Current.mdb` |
 | [`gorb`](https://github.com/Get-Sybers/gowindowlicker/-/blob/main/rb/README.md) | Recycle Bin `$I` records, v1 + v2 |
@@ -60,7 +60,7 @@ read-only and shared by every sub-run.
 ## Env (the sweep)
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `GOWINDOWLICKER_INPUT_DIR` | `/input` | evidence tree, recursed read-only, shared by every sub-run |
 | `GOWINDOWLICKER_OUT_DIR` | `/output` | output root: one `<subtool>/` tree per parser |
 | `GOWINDOWLICKER_WORK_DIR` | `/work` | scratch (writable tmpfs), shared by every sub-run; a disk image's artefact sets are pulled here while its parsers run — bind a disk-backed directory for large images |
@@ -83,7 +83,7 @@ JSONL-only), and `GORE_BATCH` keeps selecting gore's `.reb` definition
 The sweep (bare or `lick`) writes one structured tree under
 `GOWINDOWLICKER_OUT_DIR`:
 
-```
+```text
 <OUT_DIR>/<subtool>/<item>/<subtool>.<jsonl|csv>   per parser, one folder per discovered artefact
 ```
 
@@ -95,7 +95,7 @@ and writes as its own README declares.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | success — every sub-run succeeded (or was already up-to-date) |
 | 1 | nothing produced — no sub-run found anything to parse |
 | 2 | config error — any sub-run hit a bad variable / missing input / unwritable output |

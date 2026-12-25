@@ -1,10 +1,21 @@
+---
+# Publish one tool image: started by hand from main, approved in the
+# environment `production`, built and pushed by BalrogsGate.
+#
+# The version is the GODFIR_RELEASE of the tool's Dockerfile, raised in the pull
+# request that changes the image and reviewed there. It is never an input of
+# this workflow. A version that is published already is refused before anybody
+# is asked to approve: a released tag never changes.
+#
+# The image is pushed under a candidate tag, scanned, and only then tagged with
+# its version. The run's summary gives the digest to record in images.yml.
 name: Build & Push Container
 
 on:
   workflow_dispatch:
     inputs:
       tool:
-        description: "Tool to build (from images.yml)"
+        description: Tool to publish, at the version its Dockerfile names
         required: true
         type: choice
         options:
@@ -17,82 +28,31 @@ on:
           - godaemonhunter
           - gomount
       latest:
-        description: "Also tag as latest"
+        description: Also tag as latest
         required: false
         type: boolean
         default: false
 
-# one build per tool at a time; never cancel a push mid-flight
+permissions:
+  contents: none
+
+# One release of a tool at a time, and never one cut off halfway.
 concurrency:
   group: build-${{ inputs.tool }}
   cancel-in-progress: false
 
-permissions: {}
-
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    environment: production
+  release:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-release-image.yml@23b63420efcb43365fb81a0c1a728485097d79b06c8c0181b49ade61b5dee81b
     permissions:
       contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # the build needs no writable token in the work tree
-          persist-credentials: false
-
-      # the release version IS the Dockerfile's pinned GODFIR_RELEASE: bumped
-      # in the PR that changes the image (semver, §31 — breaking change to
-      # OUR contract: major; new capability in OUR code: minor; everything
-      # else, dependency-only raises included, however large the dependency's
-      # own jump: patch), reviewed there, and only shipped here.
-      # Never a workflow input.
-      - name: Resolve release version
-        id: ver
-        env:
-          TOOL: ${{ inputs.tool }}
-        run: |
-          test -f "$TOOL/Dockerfile"
-          VERSION="$(sed -nE 's/^ARG GODFIR_RELEASE=//p' "$TOOL/Dockerfile" | head -n 1)"
-          echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-            || { echo "GODFIR_RELEASE in $TOOL/Dockerfile must be a pinned vX.Y.Z (got '$VERSION')" >&2; exit 1; }
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Releasing $TOOL as :$VERSION" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # a released tag is immutable. If the image changed on main without its
-      # pin being bumped, this is where the release fails — bump the pin in a
-      # PR first, never re-ship an existing version.
-      - name: Refuse to overwrite an existing release
-        env:
-          IMAGE: ghcr.io/get-sybers/godfir-toolz/${{ inputs.tool }}
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          if docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
-            echo "$IMAGE:$VERSION already exists — bump GODFIR_RELEASE in a PR before releasing" >&2
-            exit 1
-          fi
-
-      - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ inputs.tool == 'gomount' && 'gomount' || '.' }}
-          file: ${{ inputs.tool }}/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/get-sybers/godfir-toolz/${{ inputs.tool }}:${{ steps.ver.outputs.version }}
-            ${{ inputs.latest && format('ghcr.io/get-sybers/godfir-toolz/{0}:latest', inputs.tool) || '' }}
-          build-args: |
-            GODFIR_REVISION=${{ github.sha }}
-          cache-from: type=gha,scope=${{ inputs.tool }}
-          cache-to: type=gha,scope=${{ inputs.tool }},mode=max
+      packages: write # the image, on ghcr.io
+      id-token: write # the identity its provenance is signed with
+      attestations: write # the provenance itself
+    with:
+      bake-target: ${{ inputs.tool }}
+      image: ${{ inputs.tool }}
+      version-arg: GODFIR_RELEASE
+      latest: ${{ inputs.latest }}
+      environment: production
+      platforms: linux/amd64

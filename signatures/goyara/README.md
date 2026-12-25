@@ -5,7 +5,7 @@ emits — and scans each file's bytes with a compiled YARA ruleset, writing one
 JSON record per rule hit. It does no disk or NTFS parsing itself; `gomount`
 walks the image and streams the files, goyara scans them:
 
-```
+```bash
 gomount stream evidence.E01 | goyara --rules detectraptor.yar
 ```
 
@@ -15,7 +15,7 @@ gomount stream evidence.E01 | goyara --rules detectraptor.yar
 
 Each hit is one JSON object:
 
-```
+```text
 {"tool":"yara","source":"disk","rule":<name>,"namespace":<ns>,"target":<file path>,"tags":[...],"strings":[{"name":...,"offset":...,"data":...}]}
 ```
 

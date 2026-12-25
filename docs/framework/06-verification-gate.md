@@ -15,6 +15,13 @@ The gate is one script, `verify-all.sh`, run locally by a maintainer and by
 `.github/workflows/ci.yml` in CI. Per image it performs the following steps in
 order.
 
+**What runs today.** `verify-all.sh` is not written yet. `ci.yml` calls
+[BalrogsGate](https://github.com/Get-Sybers/BalrogsGate), which builds every
+image (§6.1) and scans it with Trivy (§6.7) on each pull request that touches
+more than documentation and the files listed in `ci.yml`. The other steps are run
+by hand: `conform.sh --build <tool>` covers §6.2 to §6.4, a tool's
+`test/contract_test.sh` covers §6.5.
+
 ## 6.1 Build
 
 Build the image with BuildKit (the heredoc `COPY` and the `# syntax=` directive
@@ -35,7 +42,7 @@ pins from `images.yml`.
 
 The image has no shell, so the scan is shell-free:
 
-```
+```bash
 cid=$(docker create <img> __export_only__); docker export "$cid" | tar -t; docker rm -f "$cid"
 ```
 
@@ -92,6 +99,11 @@ of the gate **once every image has migrated into the framework, and not
 before**. It is never run as a release criterion against a partially-migrated
 image set. Until the migration is complete the step is absent from
 `verify-all.sh` and `ci.yml`; `cve-scan.sh` may be run by hand for triage.
+
+Apart from this step, `ci.yml` scans each image it builds with Trivy, and the
+release workflow scans the candidate before it gets its version's tag. Both fail
+on a HIGH or CRITICAL finding that has a fix, and there is no waiver file: the fix
+goes into the image. A finding without a fix fails neither.
 
 ## 6.8 Release criterion
 

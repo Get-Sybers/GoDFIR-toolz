@@ -1,3 +1,4 @@
+---
 # molecule fixture manifest — records a release+digest for molecule-good so a
 # present local build (RepoDigests empty, never pushed) reads as digest-stale and
 # ensure_present schedules it for re-pull (#120). The digest is a well-formed

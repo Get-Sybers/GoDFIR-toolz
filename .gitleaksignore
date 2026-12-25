@@ -1,0 +1,4 @@
+# gitleaks findings that were read and are no secret, by fingerprint.
+
+# zeek/Dockerfile: the fingerprint of the public key the Zeek package repository signs with
+3ddf920c802f317be206ef9dc9ae6256c910215d:zeek/Dockerfile:generic-api-key:12

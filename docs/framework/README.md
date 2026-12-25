@@ -90,7 +90,7 @@ everywhere else it speaks as the standard.
 ## Contents
 
 | # | File | Covers |
-|---|---|---|
+| --- | --- | --- |
 | 01 | [Architecture and boundary](01-architecture-and-boundary.md) | Producer/consumer boundary; the container as a self-provisioning, env-driven, run-once black box; who owns what |
 | 02 | [Tool directory structure](02-tool-directory-structure.md) | The mandated `<tool>/` layout, repo-level files, what each MUST file contains and does |
 | 03 | [Environment contract](03-environment-contract.md) | Variable naming, reserved variables, volume convention, exit-code table, the single-JSON-line rule, `contract.yml` format and worked example |

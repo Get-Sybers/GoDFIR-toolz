@@ -21,7 +21,7 @@ ARG TOOL_VERSION=0.5.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.7
+ARG GODFIR_RELEASE=v0.2.8
 
 # Four static Go binaries, built the way the engine repo builds them (its
 # Makefile): the command, its stage binary, and the two readers it starts for a
@@ -94,7 +94,9 @@ RUN set -eux; \
     # modules are the ones the command starts, and what they load on first use.
     PYTHONPATH=/opt/byakugan python3 -c 'import jsonschema, yaml, elastic.loader.load, elastic.loader.entries, elastic.loader.projection, elastic.loader.inverse_projection, SSOT.utils.stix_export.stix, SSOT.utils.stix_export.exchange.cli, SSOT.utils.stix_export.exchange.behaviour, SSOT.utils.stix_export.exchange.opencti, SSOT.utils.stix_export.exchange.cti.indicators, SSOT.utils.stix_export.exchange.cti.sightings'; \
     # every shell goes; python3 + python3-yaml + the baked engine tree stay
+    # pip goes, and wheel, which only came with it
     rm -rf /tmp/ansible /usr/bin/pip3* /usr/lib/python3/dist-packages/pip* \
+           /usr/lib/python3/dist-packages/wheel* \
            /etc/ansible /root/.ansible /tmp/hardening \
            /usr/bin/bash /bin/bash /usr/bin/bashbug /usr/bin/perl* \
            /bin/sh /bin/dash /bin/rbash /usr/bin/sh /usr/bin/dash /usr/bin/rbash

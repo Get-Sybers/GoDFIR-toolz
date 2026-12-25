@@ -1,3 +1,4 @@
+---
 # The canonical get-sybers/* image inventory — the one source of truth for
 # every consumer. Schema and consumers: README.md "The image inventory".
 namespace: get-sybers
@@ -7,13 +8,20 @@ images:
   - name: signatures
     release: v0.4.0
     digest: sha256:20656009ec5b361255a3395879fa873f1a1b0aefea8d638b784c86ca89c31533
-    aliases: [yara, suricata, hayabusa, zircolite]
+    aliases:
+      - yara
+      - suricata
+      - hayabusa
+      - zircolite
   - name: byakugan
     release: v0.2.6
     digest: sha256:870377124f9e995971a5924dcfaca638f9dd665e7f0955458618bb4edfabac03
     engine_ref: BYAKUGAN_REF
-    env_args: [BYAKUGAN_REF]
-    aliases: [mitrecar, car]
+    env_args:
+      - BYAKUGAN_REF
+    aliases:
+      - mitrecar
+      - car
   - name: zeek
     release: v0.2.2
     digest: sha256:b22cd0a34781cf75f3a534da50db5418dc86b0c160d19c2a6d287d8af3488346
@@ -21,12 +29,18 @@ images:
     release: v0.2.1
     digest: sha256:66c766270caa738a9f4b7228509c4b290d13320f15141b4ee3db7e6370dbcc04
     engine_ref: ANAMNESIS_REF
-    env_args: [ANAMNESIS_REF, MEMPROCFS_VERSION, MEMPROCFS_SHA256]
-    aliases: [memory]
+    env_args:
+      - ANAMNESIS_REF
+      - MEMPROCFS_VERSION
+      - MEMPROCFS_SHA256
+    aliases:
+      - memory
   - name: plaso
     release: v0.3.0
     digest: sha256:3196b67714fe2ec67360858876a7ab0febf2c87c23fc370dd35208f21e4dc9ff
-    aliases: [log2timeline, psort]
+    aliases:
+      - log2timeline
+      - psort
 
   # ---- the Windows Go parsers: one image (FROM scratch; gowindowlicker and
   #      the gomount disk-image reader are go-installed from their published
@@ -34,22 +48,60 @@ images:
   - name: gowindowlicker
     release: v0.3.1
     digest: sha256:c128a94401c43a86e00e311a8f32f9b9fe992913035398d0633e51e262776768
-    aliases: [windowlicker, lick]
-    subtool_aliases: [goprefetch, prefetch, pecmd,
-                      goese, esedump, srum, srumecmd, sumecmd,
-                      gorb, rbcmd, gomft, mftecmd, goevtx, evtxecmd,
-                      goamcache, amcacheparser, goappcompat, appcompatcacheparser,
-                      gore, recmd, gosbe, sbecmd, gole, lecmd,
-                      gojle, jlecmd, gowxt, wxtcmd]
+    aliases:
+      - windowlicker
+      - lick
+    subtool_aliases:
+      - goprefetch
+      - prefetch
+      - pecmd
+      - goese
+      - esedump
+      - srum
+      - srumecmd
+      - sumecmd
+      - gorb
+      - rbcmd
+      - gomft
+      - mftecmd
+      - goevtx
+      - evtxecmd
+      - goamcache
+      - amcacheparser
+      - goappcompat
+      - appcompatcacheparser
+      - gore
+      - recmd
+      - gosbe
+      - sbecmd
+      - gole
+      - lecmd
+      - gojle
+      - jlecmd
+      - gowxt
+      - wxtcmd
 
   # ---- the Linux matrix (go-installed from its published module; the shared
   #      gopinfo module arrives transitively)
   - name: godaemonhunter
     release: v0.4.1
     digest: sha256:7a1afdd751050ad105223db557fd49fe03dd912005801c62c8187da0e51f788f
-    aliases: [daemonhunter, hunt]
-    subtool_aliases: [gowtmp, gojournal, goauditd, gosyslog, goshell, gousers,
-                      gocron, gounit, gotrash, gohost, gonetwork, goctl]
+    aliases:
+      - daemonhunter
+      - hunt
+    subtool_aliases:
+      - gowtmp
+      - gojournal
+      - goauditd
+      - gosyslog
+      - goshell
+      - gousers
+      - gocron
+      - gounit
+      - gotrash
+      - gohost
+      - gonetwork
+      - goctl
   - name: gomount
     release: v0.4.0
     digest: sha256:0619ddef7ec63d558d249044d88fcf0c1699e2b3c3906490513082ff4d1b1871

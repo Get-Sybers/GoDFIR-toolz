@@ -1,0 +1,35 @@
+---
+# Dependabot: weekly, grouped pull requests, a seven-day cooldown after every
+# upstream release. Two pin sets live here: the BalrogsGate release tag in
+# .github/workflows/, raised in every `uses:` line together, and the Go
+# modules. What an image installs is pinned in its Dockerfile, where a raise
+# comes with a raise of GODFIR_RELEASE, so no ecosystem is set for those.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: gomod
+    directories:
+      - /signatures
+      - /signatures/goyara
+      - /zeek
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      go-modules:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch

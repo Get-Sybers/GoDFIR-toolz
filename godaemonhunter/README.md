@@ -31,7 +31,7 @@ parsers whose records feed that model's maps; **the default — no
 arguments — is every stream**. Layer 1 is never scoped: it is the
 knowledge store.
 
-```
+```text
 godaemonhunter                     every stream (the default layered run)
 godaemonhunter <stream>...         scope it to one or more streams
 godaemonhunter <subtool>           one parser's env-driven batch mode, under
@@ -41,7 +41,7 @@ godaemonhunter --version | --print-contract
 ```
 
 | Stream (= byakugan model) | Runs |
-|---|---|
+| --- | --- |
 | `authentication` | gojournal, gosyslog, gowtmp, goauditd |
 | `user_session` | gowtmp, gojournal, gosyslog, goauditd |
 | `process` | goauditd, goshell, gojournal, gosyslog |
@@ -60,7 +60,7 @@ documenting what it parses, its `<SUBTOOL>_*` env block and its record
 shapes:
 
 | Layer 1 — the knowledge builders | |
-|---|---|
+| --- | --- |
 | [`gohost`](https://github.com/Get-Sybers/godaemonhunter/blob/main/host/README.md) | host identity (os-release, hostname, machine-id, timezone, locale) + fstab/crypttab volume mapping |
 | [`gousers`](https://github.com/Get-Sybers/godaemonhunter/blob/main/users/README.md) | passwd/shadow/group, sudoers, SSH access surface |
 | [`gonetwork`](https://github.com/Get-Sybers/godaemonhunter/blob/main/network/README.md) | hosts, resolv, nsswitch, TCP wrappers, interface/connection profiles, firewall state |
@@ -68,7 +68,7 @@ shapes:
 | [`gomacusers`](https://github.com/Get-Sybers/godaemonhunter/blob/main/macusers/README.md) | macOS: the OpenDirectory local node (dslocal users and groups) — the same `account`/`group` rows |
 
 | Layer 2 — the daemon parsers | |
-|---|---|
+| --- | --- |
 | [`gojournal`](https://github.com/Get-Sybers/godaemonhunter/blob/main/journal/README.md) | systemd journal `*.journal` files, typed families |
 | [`goauditd`](https://github.com/Get-Sybers/godaemonhunter/blob/main/auditd/README.md) | audit.log records coalesced into events |
 | [`gowtmp`](https://github.com/Get-Sybers/godaemonhunter/blob/main/wtmp/README.md) | utmp/wtmp/btmp login records + lastlog |
@@ -125,7 +125,7 @@ while gomount reads it, so bind a disk-backed `/work` for a large one. The
 ## Env (the layered run)
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `GODAEMONHUNTER_INPUT_DIR` | `/input` | evidence tree, recursed read-only, shared by every sub-run |
 | `GODAEMONHUNTER_OUT_DIR` | `/output` | output root: `knowledge/` (Layer 1) + one `<subtool>/` tree per daemon parser |
 | `GODAEMONHUNTER_KNOWLEDGE_DIR` | *(empty)* | override the knowledge store location; empty = `<OUT_DIR>/knowledge`, built by Layer 1 in the same run |
@@ -148,7 +148,7 @@ parser package's README documents its block.
 The layered run (bare or stream-scoped) writes one structured tree under
 `GODAEMONHUNTER_OUT_DIR`:
 
-```
+```text
 <OUT_DIR>/knowledge/<item>/{gohost,gousers,gonetwork,gomachost,gomacusers}.jsonl   Layer 1 = the store
 <OUT_DIR>/<subtool>/<item>/<subtool>.jsonl                    per selected daemon parser, enriched
 ```
@@ -162,7 +162,7 @@ line and writes as its own README declares.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | success — every sub-run succeeded (or was already up-to-date) |
 | 1 | nothing produced — no sub-run found anything to parse |
 | 2 | config error — any sub-run hit a bad variable / missing input / unwritable output |

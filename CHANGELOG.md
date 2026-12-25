@@ -1,6 +1,38 @@
 # Changelog — GoDFIR-toolz
 
-## Unreleased
+## [Unreleased]
+
+- **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
+  pinned to `v0.3.0`.**
+  - `ci.yml` is new. On every pull request it lints the whole tree, checks the
+    documentation, and holds a changed Dockerfile to a raised
+    `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
+    documentation or files no image is built from changed, it also builds all
+    eight images without a cache and scans each with Trivy.
+  - **A policy change:** a HIGH or CRITICAL finding that has a fix now fails the
+    pull request. A finding without a fix does not.
+  - `build-container.yml` stays the manual release behind the `production`
+    environment, for `linux/amd64`. It now runs from `main` only, refuses a
+    version that is published already before anybody is asked to approve,
+    pushes a candidate, scans that, and gives the same digest the version's
+    tag. Its build uses no cache.
+  - `docker-bake.hcl` is new: one target per image, which both workflows build
+    from. A new image is added there, in `images.yml` and in the `tool` list of
+    `build-container.yml`.
+- **`byakugan v0.2.8`, `anamnesis v0.2.2`, `plaso v0.3.1`.** Their Dockerfiles
+  changed, so their versions rise:
+  - `byakugan` no longer ships Debian's `python3-wheel` (CVE-2026-24049, fixable,
+    HIGH). It only came with `pip`, which the image removes too.
+  - `anamnesis` finds the engine's module directory with `find` instead of `ls`.
+  - `plaso` installs `plaso==${PLASO_VERSION}` from the wheels it built, instead
+    of whatever version lies there.
+
+  Both `images.yml` copies keep the published releases and their digests until
+  Build & Push has published the new ones.
+- **Files brought to the lint rules, behaviour unchanged.** The `contract.yml`
+  files are in block style and load to the same data; shell scripts, Markdown and
+  YAML are formatted. `--help` of `conform.sh`, `cve-scan.sh` and `build-all.sh`
+  prints the script's header and no longer the first lines of its code.
 
 - **`byakugan` image on the restructured engine (`v0.2.6` → `v0.2.7`).** The
   engine's `SSOT` branch, which replaces its `main`, has no Python engine any

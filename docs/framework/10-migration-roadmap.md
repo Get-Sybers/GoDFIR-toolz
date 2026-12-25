@@ -142,7 +142,7 @@ rules hold throughout:
   set on the consumer side.
 
 | Phase | Scope | Producer (GoDFIR-toolz) | Consumer (DX_DFIR) | Green because |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **0 — Scaffolding** | repo-wide, no runtime behaviour change | `contract.schema.yml`, `_template/`, `verify-all.sh`, `ci.yml` running §6.1–6.4 and §6.6 on every image (§6.5 only for tools that have a `contract.yml`), `cve-scan.sh` + empty waiver ledger (not wired into the gate), `images.yml` moved in, `/etc/dfir-hardened` schema and version labels in every Dockerfile | reads `images.yml` from the submodule; keeps every existing assert | no image's runtime behaviour changes |
 | **1 — Tier 0** | anamnesis | `contract.yml`, exit `3` for partial, labels, declaration-derived no-shell/no-Python assertion | memory lane accepts exit `3` (it is already env-driven) | `0/1/2` unchanged; `3` is additive |
 | **2 — Tier 1** | the twelve Go tools | one shared refactor: env reading, batch-on-no-args, records to `OUT_DIR`, summary line, exit remap, `contract.yml`, labels; argv pass-through retained | each tool's lane switches from argv-building to contract-driven in the same window as its producer change | argv mode keeps the old lane working until the switch |

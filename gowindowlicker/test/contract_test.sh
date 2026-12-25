@@ -23,10 +23,10 @@ trap 'rm -rf "$work" 2>/dev/null || true' EXIT
 # proves that an absent artefact class reports "nothing" without failing.
 in="$work/in" out="$work/out" scratch="$work/scratch"
 mkdir -p "$in/Windows/Prefetch" "$in/Windows/System32/config" \
-    "$in/Windows/System32/winevt/Logs" "$in/Windows/appcompat/Programs" \
-    "$in/\$Recycle.Bin/S-1-5-21-1" "$in/Users/analyst/Desktop" \
-    "$in/Users/analyst/AppData/Local/ConnectedDevicesPlatform/L.analyst" \
-    "$out" "$scratch"
+  "$in/Windows/System32/winevt/Logs" "$in/Windows/appcompat/Programs" \
+  "$in/\$Recycle.Bin/S-1-5-21-1" "$in/Users/analyst/Desktop" \
+  "$in/Users/analyst/AppData/Local/ConnectedDevicesPlatform/L.analyst" \
+  "$out" "$scratch"
 cp "$tool_dir/prefetch/testdata/NOTEPAD.EXE-5C7A6B9D.pf" "$in/Windows/Prefetch/"
 cp "$tool_dir/rb/testdata/_IQ3K5N7.docx" "$in/\$Recycle.Bin/S-1-5-21-1/"
 cp "$tool_dir/mft/testdata/_MFT" "$in/"
@@ -37,35 +37,40 @@ cp "$tool_dir/evtx/testdata/Empty.evtx" "$in/Windows/System32/winevt/Logs/"
 cp "$tool_dir/sbe/testdata/NTUSER.DAT" "$in/Users/analyst/"
 cp "$tool_dir/le/testdata/sample.lnk" "$in/Users/analyst/Desktop/"
 cp "$tool_dir/wxt/testdata/ActivitiesCache.db" "$in/Users/analyst/AppData/Local/ConnectedDevicesPlatform/L.analyst/"
-chmod -R a+rX "$in"; chmod 777 "$out" "$scratch"
+chmod -R a+rX "$in"
+chmod 777 "$out" "$scratch"
 
 run() {
-    local code=0
-    if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-        env GOWINDOWLICKER_INPUT_DIR="$in" GOWINDOWLICKER_OUT_DIR="$out" \
-            GOWINDOWLICKER_WORK_DIR="$scratch" GORE_BATCH="$tool_dir/re/batch/default.reb" "$@" \
-            "$work/gowindowlicker" >"$work/stdout" 2>"$work/stderr" || code=$?
-    else
-        docker run --rm --network none --read-only --cap-drop ALL \
-            --security-opt no-new-privileges \
-            --tmpfs /work:rw,nosuid,nodev,uid=2000,gid=2000 --tmpfs /tmp:rw,uid=2000,gid=2000 \
-            -v "$in:/input:ro" -v "$out:/output" \
-            "$IMAGE" >"$work/stdout" 2>"$work/stderr" || code=$?
-    fi
-    return $code
+  local code=0
+  if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
+    env GOWINDOWLICKER_INPUT_DIR="$in" GOWINDOWLICKER_OUT_DIR="$out" \
+      GOWINDOWLICKER_WORK_DIR="$scratch" GORE_BATCH="$tool_dir/re/batch/default.reb" \
+      "$work/gowindowlicker" >"$work/stdout" 2>"$work/stderr" || code=$?
+  else
+    docker run --rm --network none --read-only --cap-drop ALL \
+      --security-opt no-new-privileges \
+      --tmpfs /work:rw,nosuid,nodev,uid=2000,gid=2000 --tmpfs /tmp:rw,uid=2000,gid=2000 \
+      -v "$in:/input:ro" -v "$out:/output" \
+      "$IMAGE" >"$work/stdout" 2>"$work/stderr" || code=$?
+  fi
+  return "$code"
 }
 
 if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-    (cd "$tool_dir" && CGO_ENABLED=0 go build -o "$work/gowindowlicker" .)
+  (cd "$tool_dir" && CGO_ENABLED=0 go build -o "$work/gowindowlicker" .)
 elif [[ -z "${IMAGE:-}" ]]; then
-    IMAGE=get-sybers/gowindowlicker:latest
-    (cd "$(dirname "$tool_dir")" && docker build -q -t "$IMAGE" -f gowindowlicker/Dockerfile .)
+  IMAGE=get-sybers/gowindowlicker:latest
+  (cd "$(dirname "$tool_dir")" && docker build -q -t "$IMAGE" -f gowindowlicker/Dockerfile .)
 fi
 
-fail() { echo "FAIL: $*" >&2; cat "$work/stderr" >&2 || true; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  cat "$work/stderr" >&2 || true; exit 1
+}
 field() { python3 -c "import json;print(json.load(open('$work/stdout'))['$1'])"; }
 
-code=0; run || code=$?
+code=0
+run || code=$?
 [[ $code -eq 0 ]] || fail "default run exit $code, want 0"
 [[ "$(wc -l <"$work/stdout")" == "1" ]] || fail "stdout is not one line"
 [[ "$(field status)" == "ok" ]] || fail "status $(field status)"
@@ -78,31 +83,33 @@ ls "$out"/gorb/*/gorb.jsonl >/dev/null 2>&1 || fail "gorb output missing"
 ls "$out"/gosbe/*/gosbe.jsonl >/dev/null 2>&1 || fail "gosbe output missing"
 grep -q '"FileName":' "$out"/gorb/*/gorb.jsonl || fail "gorb record shape missing"
 
-code=0; run || code=$?
+code=0
+run || code=$?
 [[ $code -eq 0 ]] || fail "rerun exit $code"
 python3 -c "
 import json; s=json.load(open('$work/stdout'))
 assert s['processed']==0 and s['skipped']>0, s" || fail "rerun not idempotent"
 
 if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-    code=0
-    env GOWINDOWLICKER_INPUT_DIR="$in/missing" GOWINDOWLICKER_OUT_DIR="$out" \
-        GOWINDOWLICKER_WORK_DIR="$scratch" \
-        "$work/gowindowlicker" lick >"$work/stdout" 2>"$work/stderr" || code=$?
-    [[ $code -eq 2 ]] || fail "config-error exit $code, want 2"
+  code=0
+  env GOWINDOWLICKER_INPUT_DIR="$in/missing" GOWINDOWLICKER_OUT_DIR="$out" \
+    GOWINDOWLICKER_WORK_DIR="$scratch" \
+    "$work/gowindowlicker" lick >"$work/stdout" 2>"$work/stderr" || code=$?
+  [[ $code -eq 2 ]] || fail "config-error exit $code, want 2"
 
-    # argv debug pass-through (the modes ride the dispatcher): gorb -f on the
-    # fixture streams the record to stdout.
-    "$work/gowindowlicker" gorb -f "$in/\$Recycle.Bin/S-1-5-21-1/_IQ3K5N7.docx" -q \
-        >"$work/argv-out" 2>"$work/stderr" || fail "argv pass-through exit $?"
-    grep -q '"FileType":"\$I"' "$work/argv-out" || fail "argv pass-through emitted no gorb record"
+  # argv debug pass-through (the modes ride the dispatcher): gorb -f on the
+  # fixture streams the record to stdout.
+  "$work/gowindowlicker" gorb -f "$in/\$Recycle.Bin/S-1-5-21-1/_IQ3K5N7.docx" -q \
+    >"$work/argv-out" 2>"$work/stderr" || fail "argv pass-through exit $?"
+  grep -q '"FileType":"[$]I"' "$work/argv-out" || fail "argv pass-through emitted no gorb record"
 
-    # single-subtool run: its canonical env block, its ordinary summary line.
-    out2="$work/out2"; mkdir -p "$out2"
-    env GOSBE_INPUT_DIR="$in" GOSBE_OUT_DIR="$out2" GOSBE_WORK_DIR="$scratch" \
-        "$work/gowindowlicker" gosbe >"$work/stdout" 2>"$work/stderr" || fail "subtool run exit $?"
-    [[ "$(field tool)" == "gosbe" ]] || fail "subtool summary names $(field tool)"
-    ls "$out2"/*/gosbe.jsonl >/dev/null 2>&1 || fail "subtool run wrote nothing"
+  # single-subtool run: its canonical env block, its ordinary summary line.
+  out2="$work/out2"
+  mkdir -p "$out2"
+  env GOSBE_INPUT_DIR="$in" GOSBE_OUT_DIR="$out2" GOSBE_WORK_DIR="$scratch" \
+    "$work/gowindowlicker" gosbe >"$work/stdout" 2>"$work/stderr" || fail "subtool run exit $?"
+  [[ "$(field tool)" == "gosbe" ]] || fail "subtool summary names $(field tool)"
+  ls "$out2"/*/gosbe.jsonl >/dev/null 2>&1 || fail "subtool run wrote nothing"
 fi
 
 echo "gowindowlicker contract smoke: PASS"

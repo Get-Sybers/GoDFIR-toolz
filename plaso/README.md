@@ -15,7 +15,7 @@ The ENTRYPOINT is **plaso-entry**, the dispatcher of
 self-orchestrates that sub-tool from the sub-tool's own env block and prints
 one JSON summary line.
 
-```
+```text
 plaso-entry log2timeline     evidence tree -> one .plaso storage file per item
 plaso-entry psort            .plaso files  -> one rendered timeline per item
 plaso-entry image_export     disk images   -> one extracted artefact tree per item
@@ -47,13 +47,13 @@ Every sub-tool reads the reserved variables under its own prefix, plus `_ARGS`
 (extra argv appended to the tool's command line, space-separated):
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `PLASO_<SUBTOOL>_INPUT_DIR` | `/input` | the sub-tool's input tree |
 | `PLASO_<SUBTOOL>_OUT_DIR` | `/output` | output root, one folder per item |
 | `PLASO_<SUBTOOL>_WORK_DIR` | `/work` | plaso's temporary directory (writable tmpfs) |
 | `PLASO_<SUBTOOL>_FORCE` | `0` | `1/true/yes/on`: rerun items that already have valid output |
 | `PLASO_<SUBTOOL>_ARGS` | *(empty)* | extra argv for the tool |
-| `PLASO_<SUBTOOL>_LOG_LEVEL` | `info` | `error|warn|info|debug` (debug echoes the tool's log), stderr only |
+| `PLASO_<SUBTOOL>_LOG_LEVEL` | `info` | `error\|warn\|info\|debug` (debug echoes the tool's log), stderr only |
 
 Sub-tool specific — `log2timeline`: `PLASO_LOG2TIMELINE_INPUT_DIR`,
 `PLASO_LOG2TIMELINE_OUT_DIR`, `PLASO_LOG2TIMELINE_WORK_DIR`,
@@ -61,7 +61,7 @@ Sub-tool specific — `log2timeline`: `PLASO_LOG2TIMELINE_INPUT_DIR`,
 `PLASO_LOG2TIMELINE_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `PLASO_LOG2TIMELINE_VSS` | `1` | process every VSS store of an image (`--vss-stores all`) |
 | `PLASO_LOG2TIMELINE_WINREG_BINARY` | `1` | keep binary registry values (`--extract_winreg_binary`) |
 | `PLASO_LOG2TIMELINE_PARSERS` | *(empty)* | parser preset or list (`--parsers`) for a disk image or staged tree; empty = plaso's default |
@@ -71,7 +71,7 @@ Sub-tool specific — `log2timeline`: `PLASO_LOG2TIMELINE_INPUT_DIR`,
 `PLASO_PSORT_FORCE`, `PLASO_PSORT_ARGS`, `PLASO_PSORT_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `PLASO_PSORT_OUTPUT_FORMAT` | `json_line` | psort output module (`-o`) |
 | `PLASO_PSORT_OUTPUT_MODULE` | *(empty)* | path of a mounted custom output module; when set, psort runs through `/opt/dxdfir/psort_wrapper.py` |
 
@@ -80,7 +80,7 @@ Sub-tool specific — `log2timeline`: `PLASO_LOG2TIMELINE_INPUT_DIR`,
 `PLASO_IMAGE_EXPORT_ARGS`, `PLASO_IMAGE_EXPORT_LOG_LEVEL`, and:
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `PLASO_IMAGE_EXPORT_VSS` | `1` | export from every VSS store (`--vss-stores all`) |
 | `PLASO_IMAGE_EXPORT_VOLUMES` | `all` | volumes of an APFS/LVM image to export from (`--volumes`; empty = all) — never plaso's interactive prompt, which unattended exports nothing |
 | `PLASO_IMAGE_EXPORT_FILTER_FILE` | *(empty)* | a mounted plaso filter file (`--filter_file`); takes precedence |
@@ -94,7 +94,7 @@ separators and whitespace folded to `_`. Each sub-tool writes its index
 run unless `FORCE` is set.
 
 | Sub-tool | Per item | `records` |
-|---|---|---|
+| --- | --- | --- |
 | `log2timeline` | `<OUT_DIR>/<item>/<item>.plaso` (named after the item's folder, so `psort` renders beside it), `log2timeline.log` (gomount's staging output too, for a collection), `log2timeline-plaso.log` (plaso's own `--logfile`, with its `Worker_<n>_` siblings), `log2timeline.jsonl` (a collection's adds `source: uac` and the `parsers`). A collection's file-backed events carry `display_name` `OS:<WORK_DIR>/uac-stage/<item>/<host path>`; a bodyfile row's `filename` is the host path it describes | storage files produced |
 | `psort` | `<OUT_DIR>/<item>/timeline.jsonl`, `psort.log`, `psort-plaso.log` (plaso's own `--logfile`), `psort.jsonl` — `<item>` is the storage file's name without `.plaso`, or its folder's name when the file sits in a same-named folder (log2timeline's `<item>/<item>.plaso`), so `OUT_DIR` = the log2timeline output root renders every timeline **beside** its storage file in the one `<item>/` folder | rendered events |
 | `image_export` | `<OUT_DIR>/<item>/export/…`, `image_export.log` (stdout/stderr), `image_export-plaso.log` (plaso's own `--logfile`), `image_export.jsonl` | files exported |
@@ -108,7 +108,7 @@ and `error` on a config error. Plaso's own output goes to the per-item log
 ## Exit codes
 
 | Code | Status | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `ok` | every item processed, or already up to date |
 | 1 | `nothing` | no input found, or every item failed |
 | 2 | `config_error` | no sub-tool named, bad variable, missing or unreadable input, unwritable output |

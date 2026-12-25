@@ -13,7 +13,7 @@ ARG GOMOUNT_VERSION=0.4.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.3.0
+ARG GODFIR_RELEASE=v0.3.1
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount), static (CGO off). log2timeline reads a UAC
@@ -42,7 +42,7 @@ ARG DFIR_GID=2000
 ARG PLASO_VERSION
 COPY --from=wheels /wheels /wheels
 RUN set -eux; \
-    pip install --no-cache-dir --no-index --find-links /wheels plaso; \
+    pip install --no-cache-dir --no-index --find-links /wheels "plaso==${PLASO_VERSION}"; \
     rm -rf /wheels; \
     ln -s /usr/local/bin/log2timeline /usr/local/bin/log2timeline.py; \
     ln -s /usr/local/bin/psort /usr/local/bin/psort.py; \
