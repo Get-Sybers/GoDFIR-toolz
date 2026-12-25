@@ -1,0 +1,18 @@
+---
+# the youngest a third party's release may be, in the form GitHub and PyPI
+# write a time in, so that the two compare as text
+godfir_pins_ripe_since: >-
+  {{ '%Y-%m-%dT%H:%M:%SZ'
+     | strftime((now().timestamp() | int) - (godfir_pins_min_age_days | int) * 86400, utc=true) }}
+
+godfir_pins_github_headers: >-
+  {{ {'Accept': 'application/vnd.github+json'}
+     | combine({'Authorization': 'Bearer ' ~ godfir_pins_github_token}
+               if godfir_pins_github_token | length > 0 else {}) }}
+
+# the images that are the tool they are named for: their version follows the
+# tool's, where that is the higher
+godfir_pins_tool_images:
+  - gomount
+  - gowindowlicker
+  - godaemonhunter

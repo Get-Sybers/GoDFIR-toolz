@@ -1,0 +1,29 @@
+---
+- name: "godfir-pins | gomount: its latest release"
+  ansible.builtin.include_tasks: go_module.yml
+  vars:
+    godfir_pins_module: github.com/Get-Sybers/gomount
+    godfir_pins_file: gomount/Dockerfile
+    godfir_pins_arg: TOOL_VERSION
+
+- name: "godfir-pins | gomount: its own image, and the four that carry it"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: gomount/Dockerfile
+        arg: TOOL_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: signatures/Dockerfile
+        arg: GOMOUNT_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: plaso/Dockerfile
+        arg: GOMOUNT_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: gowindowlicker/Dockerfile
+        arg: GOMOUNT_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: godaemonhunter/Dockerfile
+        arg: GOMOUNT_VERSION
+        value: "{{ godfir_pins_found.version }}"
+  when: godfir_pins_take

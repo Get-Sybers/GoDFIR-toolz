@@ -16,9 +16,11 @@ ansible_collections/get_sybers/godfir_build/
 ├── galaxy.yml            # namespace/name/version + community.docker dependency
 ├── requirements.yml      # the single source of exact Ansible pins (§2)
 ├── playbooks/
-│   └── build_images.yml   # get_sybers.godfir_build.build_images
+│   ├── build_images.yml   # get_sybers.godfir_build.build_images
+│   └── raise_pins.yml     # get_sybers.godfir_build.raise_pins
 └── roles/
-    └── godfir_build/      # the one role — build + verify from images.yml
+    ├── godfir_build/      # build + verify from images.yml
+    └── godfir_pins/       # raise every image's tools to their latest release
 ```
 
 The collection resolves uninstalled from the repo root (`ansible.cfg`:
@@ -47,7 +49,12 @@ ansible-playbook get_sybers.godfir_build.build_images -e godfir_build_root="$PWD
 and every build context live there). Left empty it defaults to the checkout, so
 a direct playbook run from the repo root needs no argument.
 
-## The role
+## The roles
+
+`godfir_pins` keeps the images on the latest release of their tools: it finds what
+each project publishes, writes the pins into the Dockerfiles and raises the
+version of every image that changed. The weekly Update pins workflow runs it. Its
+sources and rules: [`roles/godfir_pins/README.md`](roles/godfir_pins/README.md).
 
 `godfir_build` builds `get-sybers/*` images from `images.yml` and verifies the
 hardening contract on every result. Its variables are documented per entry

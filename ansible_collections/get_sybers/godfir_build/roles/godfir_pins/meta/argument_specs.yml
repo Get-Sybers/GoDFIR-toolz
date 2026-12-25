@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Raise the tools of the images to their latest release
+    description:
+      - Finds the latest release of each tool where its project publishes it,
+        writes the pins into the Dockerfiles of a checkout, and raises
+        GODFIR_RELEASE of every image that changed. A pin is never lowered.
+      - Changes files of the checkout and nothing else. The weekly Update pins
+        workflow runs it and opens the pull request.
+    options:
+      godfir_pins_root:
+        type: str
+        default: ""
+        description: "The checkout to raise; empty is the one this role lies in."
+      godfir_pins_tools:
+        type: list
+        elements: str
+        description: "The tools to look at, each a file of tasks/tools/; the default is every one."
+      godfir_pins_min_age_days:
+        type: int
+        default: 7
+        description: >-
+          How many days old a third party's release has to be before it is
+          taken. The tools of Get-Sybers are taken at once, and so are Zeek and
+          MemProcFS, whose publishers keep the newest file only.
+      godfir_pins_github_token:
+        type: str
+        description: >-
+          A token for GitHub's API, which answers few requests without one;
+          read from GITHUB_TOKEN by default. It needs no permission.

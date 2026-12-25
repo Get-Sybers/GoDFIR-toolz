@@ -1,0 +1,24 @@
+---
+- name: "godfir-pins | the checkout to raise (empty root = the one this role lies in)"
+  ansible.builtin.set_fact:
+    godfir_pins_tree: >-
+      {{ (godfir_pins_root | default('', true))
+         or (role_path | dirname | dirname | dirname | dirname | dirname) }}
+    godfir_pins_wanted: []
+
+- name: "godfir-pins | look for the latest release of each tool"
+  ansible.builtin.include_tasks: "tools/{{ godfir_pins_tool }}.yml"
+  loop: "{{ godfir_pins_tools }}"
+  loop_control:
+    loop_var: godfir_pins_tool
+
+- name: "godfir-pins | write the pins"
+  ansible.builtin.include_tasks: write.yml
+
+- name: "godfir-pins | raise the version of each image that changed"
+  ansible.builtin.include_tasks: image_version.yml
+  loop: >-
+    {{ godfir_pins_written.results | selectattr('changed')
+       | map(attribute='item.file') | map('dirname') | unique | sort }}
+  loop_control:
+    loop_var: godfir_pins_image

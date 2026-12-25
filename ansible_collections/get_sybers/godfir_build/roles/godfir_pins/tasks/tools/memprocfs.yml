@@ -1,0 +1,51 @@
+---
+# The project replaces the files of its latest release when it patches it, so
+# the newest file is taken whatever its age: the one before it is gone.
+- name: "godfir-pins | memprocfs: ask GitHub for the latest release"
+  ansible.builtin.uri:
+    url: https://api.github.com/repos/ufrisk/MemProcFS/releases/latest
+    headers: "{{ godfir_pins_github_headers }}"
+    return_content: true
+  register: godfir_pins_answer
+  until: godfir_pins_answer is succeeded
+  retries: 3
+  delay: 5
+  no_log: "{{ godfir_pins_github_token | length > 0 }}"
+
+- name: "godfir-pins | memprocfs: its newest file for Linux"
+  ansible.builtin.set_fact:
+    godfir_pins_asset: >-
+      {{ godfir_pins_answer.json.assets
+         | selectattr('name', 'match', '^MemProcFS_files_and_binaries_v[0-9.]+-linux_x64-[0-9]+[.]tar[.]gz$')
+         | sort(attribute='created_at') | last }}
+
+- name: "godfir-pins | memprocfs: what that release holds"
+  ansible.builtin.set_fact:
+    godfir_pins_found:
+      tag: "{{ godfir_pins_answer.json.tag_name }}"
+      version: "{{ godfir_pins_asset.name | regex_findall('_v([0-9.]+)-linux') | first }}"
+
+- name: "godfir-pins | memprocfs: hold it against the pin"
+  ansible.builtin.include_tasks: compare.yml
+  vars:
+    godfir_pins_file: anamnesis/Dockerfile
+    godfir_pins_arg: MEMPROCFS_VERSION
+
+- name: "godfir-pins | memprocfs: the image of anamnesis"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: anamnesis/Dockerfile
+        arg: MEMPROCFS_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: anamnesis/Dockerfile
+        arg: MEMPROCFS_TAG
+        value: "{{ godfir_pins_found.tag }}"
+      - file: anamnesis/Dockerfile
+        arg: MEMPROCFS_ASSET
+        value: "{{ godfir_pins_asset.name }}"
+      - file: anamnesis/Dockerfile
+        arg: MEMPROCFS_SHA256
+        value: "{{ godfir_pins_asset.digest | regex_replace('^sha256:', '') }}"
+  when: godfir_pins_take

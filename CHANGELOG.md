@@ -19,6 +19,12 @@
 
   `zeek` (9.0.2) was current. `byakugan` builds a commit of the engine that is
   newer than the engine's last release.
+- **The images stay on the latest releases.** The new role
+  `get_sybers.godfir_build.godfir_pins` finds the latest release of every tool,
+  writes the pins and raises the version of each image that changed. The weekly
+  Update pins workflow runs it and opens the pull request. A third party's release
+  has to be 7 days old first; a pin is never lowered. `get_sybers.godfir_build`
+  0.3.0.
 - **`signatures` follows its tools.** Hayabusa 4.6 leaves out the rules that need
   file or registry auditing unless it is asked for them, so the lane asks
   (`--enable-sacl-rules`) and loses no detection. gomount's exit 2, some files of

@@ -1,0 +1,27 @@
+---
+galaxy_info:
+  role_name: godfir_pins
+  namespace: get_sybers
+  author: Get-Sybers
+  description: >-
+    Raise the tools of the get-sybers/* DFIR images to their latest release:
+    find what each project publishes, write the pins into the Dockerfiles, and
+    raise the version of every image that changed.
+  license: Apache-2.0
+  min_ansible_version: "2.16"
+  platforms:
+    - name: EL
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags:
+    - dfir
+    - forensics
+    - docker
+    - build
+dependencies: []

@@ -1,9 +1,10 @@
 ---
-# Weekly pin raise, so that nothing here falls behind: the pre-commit hook
-# revisions move to the newest release at least 7 days old and the `go`
-# directives to the newest Go, in one pull request. Dependabot raises the Go
-# modules and the BalrogsGate release tag. What an image installs is pinned in
-# its Dockerfile, where a raise is a new GODFIR_RELEASE and stays a decision.
+# Weekly pin raise, so that nothing here falls behind, in one pull request:
+# every image's tools move to their latest release, and each image that changes
+# gets a new GODFIR_RELEASE; the pre-commit hook revisions move to the newest
+# release at least 7 days old, and the `go` directives to the newest Go.
+# Dependabot raises the Go modules and the BalrogsGate release tag. A raised
+# image is published by hand after the merge, with build-container.yml.
 #
 # The pull request is opened with a fine-grained personal access token of the
 # repository's owner, kept as a secret of the environment `update-pins`, which
@@ -30,14 +31,29 @@ jobs:
     permissions:
       contents: read
     with:
-      # The newest Go release, written into every module without a toolchain
-      # line, and into the workspace that lists them.
+      # The tools of the images first, by the role godfir_pins, with the Ansible
+      # that hardening/requirements.txt pins. Then the newest Go release, written
+      # into every module without a toolchain line, and into the workspace.
       command: |
+        set -e
+        python3 -m venv "$RUNNER_TEMP/ansible"
+        "$RUNNER_TEMP/ansible/bin/pip" install --quiet -r hardening/requirements.txt
+        "$RUNNER_TEMP/ansible/bin/ansible-playbook" get_sybers.godfir_build.raise_pins
         for module in signatures signatures/goyara zeek; do
-          (cd "$module" && GOWORK=off go get go@latest toolchain@none && GOWORK=off go mod tidy) || exit 1
+          (cd "$module" && GOWORK=off go get go@latest toolchain@none && GOWORK=off go mod tidy)
         done
         go work use
       files: |
+        anamnesis/Dockerfile
+        byakugan/Dockerfile
+        godaemonhunter/Dockerfile
+        gomount/Dockerfile
+        gowindowlicker/Dockerfile
+        plaso/Dockerfile
+        signatures/Dockerfile
+        signatures/detectraptor.py
+        signatures/sigma_records.requirements.txt
+        zeek/Dockerfile
         go.work
         go.work.sum
         signatures/go.mod

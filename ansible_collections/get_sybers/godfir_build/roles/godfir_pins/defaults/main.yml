@@ -1,0 +1,19 @@
+---
+godfir_pins_root: ""
+
+godfir_pins_tools:
+  - gomount
+  - gowindowlicker
+  - godaemonhunter
+  - anamnesis
+  - memprocfs
+  - plaso
+  - zeek
+  - yara
+  - hayabusa
+  - zircolite
+  - detectraptor
+
+godfir_pins_min_age_days: 7
+
+godfir_pins_github_token: "{{ lookup('ansible.builtin.env', 'GITHUB_TOKEN') }}"

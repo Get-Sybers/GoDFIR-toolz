@@ -1,0 +1,37 @@
+---
+# godfir_pins_wanted: one entry per pin, with its file and what the pin is: a
+# build argument (arg, value), a line of a requirements file (package, value),
+# or any other text (regexp, and the text that takes its place).
+- name: "godfir-pins | each pin stands in its file exactly once"
+  ansible.builtin.assert:
+    that:
+      - item.value | default(item.text) | string | length > 0
+      - >-
+        lookup('ansible.builtin.file', godfir_pins_tree ~ '/' ~ item.file)
+        | regex_findall('(?m)' ~ godfir_pins_regexp) | length == 1
+    fail_msg: "{{ item.file }} has to match {{ godfir_pins_regexp }} exactly once."
+    quiet: true
+  vars:
+    godfir_pins_regexp: >-
+      {{ item.regexp if item.regexp is defined
+         else '^ARG ' ~ item.arg ~ '=.*$' if item.arg is defined
+         else '^' ~ item.package ~ '==.*$' }}
+  loop: "{{ godfir_pins_wanted }}"
+  loop_control:
+    label: "{{ item.file }}: {{ item.arg | default(item.package) | default(item.name) }}"
+
+- name: "godfir-pins | write each pin"
+  ansible.builtin.replace:
+    path: "{{ godfir_pins_tree }}/{{ item.file }}"
+    regexp: >-
+      {{ item.regexp if item.regexp is defined
+         else '^ARG ' ~ item.arg ~ '=.*$' if item.arg is defined
+         else '^' ~ item.package ~ '==.*$' }}
+    replace: >-
+      {{ item.text if item.regexp is defined
+         else 'ARG ' ~ item.arg ~ '=' ~ item.value if item.arg is defined
+         else item.package ~ '==' ~ item.value }}
+  register: godfir_pins_written
+  loop: "{{ godfir_pins_wanted }}"
+  loop_control:
+    label: "{{ item.file }}: {{ item.arg | default(item.package) | default(item.name) }}"

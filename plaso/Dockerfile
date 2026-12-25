@@ -8,6 +8,14 @@ ARG BASE=python:3.14-slim
 # an upstream release tag that exists (git ls-remote --tags
 # https://github.com/log2timeline/plaso): the build fetches exactly this ref
 ARG PLASO_VERSION=20261027
+# plaso's sister libraries, each the newest that was out when this plaso was: a
+# younger one is made for the next plaso (dtfabric 20261220 refuses a definition
+# that 20261027 has twice). Raise them together with PLASO_VERSION
+ARG ACSTORE_VERSION=20260411
+ARG DFDATETIME_VERSION=20261027
+ARG DFVFS_VERSION=20260924
+ARG DFWINREG_VERSION=20260411
+ARG DTFABRIC_VERSION=20260506
 ARG GO_IMAGE=golang:1.27-trixie
 ARG GOMOUNT_VERSION=0.5.0
 ARG GODFIR_REVISION=unknown
@@ -27,15 +35,18 @@ RUN go install -trimpath -ldflags="-s -w -X main.version=${GOMOUNT_VERSION}" \
 
 FROM ${BASE} AS wheels
 ARG PLASO_VERSION
+ARG ACSTORE_VERSION
+ARG DFDATETIME_VERSION
+ARG DFVFS_VERSION
+ARG DFWINREG_VERSION
+ARG DTFABRIC_VERSION
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends build-essential pkg-config \
         zlib1g-dev libssl-dev libfuse3-dev git; \
-    # plaso's sister libraries, as they stood for this tag: their next releases
-    # are made for the next plaso (dtfabric 20261220 refuses a definition that
-    # 20261027 has twice). Raise them together with PLASO_VERSION
-    printf '%s\n' acstore==20260411 dfdatetime==20261027 dfvfs==20260924 \
-      dfwinreg==20260411 dtfabric==20260506 > /tmp/constraints.txt; \
+    printf '%s\n' "acstore==${ACSTORE_VERSION}" "dfdatetime==${DFDATETIME_VERSION}" \
+      "dfvfs==${DFVFS_VERSION}" "dfwinreg==${DFWINREG_VERSION}" \
+      "dtfabric==${DTFABRIC_VERSION}" > /tmp/constraints.txt; \
     # the upstream git tag, not PyPI: upstream tags (20261027) run ahead of
     # the PyPI release train; the tag is the pin, the other dependencies still
     # resolve from PyPI as wheels

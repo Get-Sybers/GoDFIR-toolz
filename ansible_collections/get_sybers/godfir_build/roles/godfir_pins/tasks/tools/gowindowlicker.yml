@@ -1,0 +1,17 @@
+---
+- name: "godfir-pins | gowindowlicker: its latest release"
+  ansible.builtin.include_tasks: go_module.yml
+  vars:
+    godfir_pins_module: github.com/Get-Sybers/gowindowlicker
+    godfir_pins_file: gowindowlicker/Dockerfile
+    godfir_pins_arg: TOOL_VERSION
+
+- name: "godfir-pins | gowindowlicker: its image"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: gowindowlicker/Dockerfile
+        arg: TOOL_VERSION
+        value: "{{ godfir_pins_found.version }}"
+  when: godfir_pins_take

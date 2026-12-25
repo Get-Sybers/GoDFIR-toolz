@@ -3,7 +3,8 @@
 # upstream release. Two pin sets live here: the BalrogsGate release tag in
 # .github/workflows/, raised in every `uses:` line together, and the Go
 # modules. What an image installs is pinned in its Dockerfile, where a raise
-# comes with a raise of GODFIR_RELEASE, so no ecosystem is set for those.
+# comes with a raise of GODFIR_RELEASE: the weekly Update pins workflow raises
+# those, so no ecosystem is set for them.
 version: 2
 updates:
   - package-ecosystem: github-actions

@@ -1,0 +1,23 @@
+---
+# A changed image is a new version (the raise of a dependency: the patch). An
+# image that is the tool it is named for takes the tool's version instead,
+# where that is the higher.
+- name: "godfir-pins | the version of the image as it is: {{ godfir_pins_image }}"
+  ansible.builtin.set_fact:
+    godfir_pins_had: "{{ godfir_pins_text | regex_findall('(?m)^ARG GODFIR_RELEASE=v([0-9.]+)$') | first }}"
+    godfir_pins_tool_version: >-
+      {{ godfir_pins_text | regex_findall('(?m)^ARG TOOL_VERSION=([0-9.]+)$') | first | default('0')
+         if godfir_pins_image in godfir_pins_tool_images else '0' }}
+  vars:
+    godfir_pins_text: "{{ lookup('ansible.builtin.file', godfir_pins_tree ~ '/' ~ godfir_pins_image ~ '/Dockerfile') }}"
+
+- name: "godfir-pins | raise the version of the image: {{ godfir_pins_image }}"
+  ansible.builtin.replace:
+    path: "{{ godfir_pins_tree }}/{{ godfir_pins_image }}/Dockerfile"
+    regexp: '^ARG GODFIR_RELEASE=v[0-9.]+$'
+    replace: >-
+      ARG GODFIR_RELEASE=v{{ godfir_pins_tool_version
+      if godfir_pins_tool_version is version(godfir_pins_patch, '>') else godfir_pins_patch }}
+  vars:
+    godfir_pins_patch: >-
+      {{ (godfir_pins_had.split('.')[:2] + [(godfir_pins_had.split('.')[2] | int + 1) | string]) | join('.') }}
