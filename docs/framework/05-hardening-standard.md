@@ -115,8 +115,8 @@ interpreter or libc stays. Everything not justified is removed.
 
 - `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'` — static, stripped,
   reproducible-friendly.
-- `GOTOOLCHAIN=local` when the build must stay offline (byakugan builds this
-  way).
+- `GOTOOLCHAIN=local` when the build must use the base image's toolchain and
+  never fetch another (byakugan builds this way).
 - The Go base is pinned to the toolchain the module graph needs, through the
   `GO_VERSION` build-arg.
 - A **build-stage sanity gate** is mandatory: `RUN /<tool> --version`, or the

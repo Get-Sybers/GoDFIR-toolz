@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- **`byakugan` image on the restructured engine (`v0.2.6` → `v0.2.7`).** The
+  engine's `SSOT` branch, which replaces its `main`, has no Python engine any
+  more: it is Go, and its model is one schema. `BYAKUGAN_REF` moves to
+  `0bb53b4` (the engine's #165 merge) and the image is built for it
+  (`TOOL_VERSION` 0.4.3 → 0.5.0).
+  - **Entry point.** The engine's own command, the static Go binary
+    `byakugan`, in place of `byakugan/byakugan-entry.py`, which is deleted. The
+    engine's Makefile builds it with the three binaries it needs beside it.
+    Python stays for the parts of the engine that are Python (the Elastic
+    loader, the STIX projection and exchange).
+  - **The contract is unchanged**: the same sub-tools, variables, defaults,
+    mounts, exit codes and summary line. Only descriptions in `contract.yml`
+    that named the old Python modules are reworded, in both shipped copies.
+  - **What it writes.** The same evidence through both images, with every
+    sub-tool: against the old image's engine at its `main`, 117 of 118 files are
+    byte-identical and the last differs only in its run timestamp. Against
+    `v0.2.6` itself, the differences are what the engine's `main` had gained
+    since that pin: Kerberos and NTLM logons, workstation lock and unlock, more
+    of the Services hive, BITS start and stop events paired, logon ids in lower
+    case.
+  - **No submodules.** The engine's submodules are its generators' inputs, so
+    the build no longer clones them.
+  - **The contract test covers the success paths.** It sent only empty trees, so
+    an image without one of its binaries or Python parts passed. It now also
+    sends a few made-up records through `build` (with the derived pass and the
+    STIX projection), `verify`, `timeline`, `load` and `stix-export`.
+  - The content digest lands in `images.yml` once Build & Push publishes the
+    image.
+
 - **`signatures v0.4.0` content digest recorded.** Build & Push (run
   46855780677, from main @ `c95020b`, the #135 merge) published
   `ghcr.io/get-sybers/godfir-toolz/signatures:v0.4.0`; its image-index digest,

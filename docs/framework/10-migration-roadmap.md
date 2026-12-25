@@ -82,8 +82,9 @@ the new labels and `contract.yml`, which every tool adds.
   .NET tools join the in-progress Go port (they are the reason gomft, goevtx,
   and their siblings exist). Until ported, they conform through the shim and
   contract.
-- **byakugan** — Python CAR engine, dispatched on its first argument (build /
-  timeline / verify / car-vocab / load) by the engine's own `byakugan.cli`, keeps
+- **byakugan** — the CAR engine, a Go command dispatched on its first argument
+  (build / timeline / verify / car-vocab / load and the exchange) that starts the
+  parts that stay Python (the Elastic loader, the STIX exchange), so it keeps
   Python. byakugan is a separate repository cloned in at a pin; DX_DFIR only
   orchestrates and links out. Conformant: the ENTRYPOINT delegates to the
   engine dispatcher, `contract.yml` (`entrypoint: multi-tool`, `python=true`)
