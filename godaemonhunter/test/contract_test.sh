@@ -23,37 +23,43 @@ mkdir -p "$in" "$out" "$scratch"
 (cd "$tool_dir" && go run test/fixtures/gen.go "$in")
 
 run() {
-    local code=0
-    if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-        env GODAEMONHUNTER_INPUT_DIR="$in" GODAEMONHUNTER_OUT_DIR="$out" \
-            GODAEMONHUNTER_WORK_DIR="$scratch" GOMOUNT_BIN="$work/gomount" "$@" \
-            "$work/godaemonhunter" >"$work/stdout" 2>"$work/stderr" || code=$?
-    else
-        docker run --rm --network none --read-only --cap-drop ALL \
-            --security-opt no-new-privileges \
-            --tmpfs /work:rw,nosuid,nodev,uid=2000,gid=2000 \
-            -v "$in:/input:ro" -v "$out:/output" \
-            get-sybers/godaemonhunter:latest >"$work/stdout" 2>"$work/stderr" || code=$?
-    fi
-    return $code
+  local code=0
+  if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
+    env GODAEMONHUNTER_INPUT_DIR="$in" GODAEMONHUNTER_OUT_DIR="$out" \
+      GODAEMONHUNTER_WORK_DIR="$scratch" GOMOUNT_BIN="$work/gomount" \
+      "$work/godaemonhunter" >"$work/stdout" 2>"$work/stderr" || code=$?
+  else
+    docker run --rm --network none --read-only --cap-drop ALL \
+      --security-opt no-new-privileges \
+      --tmpfs /work:rw,nosuid,nodev,uid=2000,gid=2000 \
+      -v "$in:/input:ro" -v "$out:/output" \
+      get-sybers/godaemonhunter:latest >"$work/stdout" 2>"$work/stderr" || code=$?
+  fi
+  return "$code"
 }
 
 if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-    (cd "$tool_dir" && CGO_ENABLED=0 go build -o "$work/godaemonhunter" .)
-    # the gomount the image bakes (GOMOUNT_VERSION), so the local run hunts
-    # the fixture collection exactly as the container does
-    gomount_version="$(sed -nE 's/^ARG GOMOUNT_VERSION=//p' "$tool_dir/Dockerfile" | head -n 1)"
-    [[ -n "$gomount_version" ]] || { echo "GOMOUNT_VERSION not found in $tool_dir/Dockerfile" >&2; exit 1; }
-    GOBIN="$work" CGO_ENABLED=0 go install "github.com/Get-Sybers/gomount@v${gomount_version}"
+  (cd "$tool_dir" && CGO_ENABLED=0 go build -o "$work/godaemonhunter" .)
+  # the gomount the image bakes (GOMOUNT_VERSION), so the local run hunts
+  # the fixture collection exactly as the container does
+  gomount_version="$(sed -nE 's/^ARG GOMOUNT_VERSION=//p' "$tool_dir/Dockerfile" | head -n 1)"
+  [[ -n "$gomount_version" ]] || {
+    echo "GOMOUNT_VERSION not found in $tool_dir/Dockerfile" >&2; exit 1
+  }
+  GOBIN="$work" CGO_ENABLED=0 go install "github.com/Get-Sybers/gomount@v${gomount_version}"
 else
-    (cd "$repo" && docker build -q -t get-sybers/godaemonhunter:latest -f godaemonhunter/Dockerfile .)
-    chmod 777 "$out"
+  (cd "$repo" && docker build -q -t get-sybers/godaemonhunter:latest -f godaemonhunter/Dockerfile .)
+  chmod 777 "$out"
 fi
 
-fail() { echo "FAIL: $*" >&2; cat "$work/stderr" >&2 || true; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  cat "$work/stderr" >&2 || true; exit 1
+}
 field() { python3 -c "import json;print(json.load(open('$work/stdout'))['$1'])"; }
 
-code=0; run || code=$?
+code=0
+run || code=$?
 [[ $code -eq 0 ]] || fail "default run exit $code, want 0"
 [[ "$(wc -l <"$work/stdout")" == "1" ]] || fail "stdout is not one line"
 [[ "$(field status)" == "ok" ]] || fail "status $(field status)"
@@ -80,7 +86,8 @@ grep -q '"Hostname":"web02"' "$out/knowledge/$coll/"*/gohost.jsonl || fail "coll
 grep -q '"Timezone":"Europe/Tallinn"' "$out/gosyslog/$coll/"*/gosyslog.jsonl || fail "collection records not enriched by its own knowledge store (Host.Timezone)"
 grep -q '"Image":"'"$coll"'"' "$out/gosyslog/$coll/"*/gosyslog.jsonl || fail "collection records lack the archive origin"
 
-code=0; run || code=$?
+code=0
+run || code=$?
 [[ $code -eq 0 ]] || fail "rerun exit $code"
 python3 -c "
 import json; s=json.load(open('$work/stdout'))
@@ -88,28 +95,29 @@ assert s['processed']==0 and s['skipped']>0, s" || fail "rerun not idempotent"
 
 code=0
 if [[ "${CONTRACT_LOCAL:-0}" == "1" ]]; then
-    env GODAEMONHUNTER_INPUT_DIR="$in/missing" GODAEMONHUNTER_OUT_DIR="$out" \
-        GODAEMONHUNTER_WORK_DIR="$scratch" GOMOUNT_BIN="$work/gomount" \
-        "$work/godaemonhunter" hunt >"$work/stdout" 2>"$work/stderr" || code=$?
-    [[ $code -eq 2 ]] || fail "config-error exit $code, want 2"
+  env GODAEMONHUNTER_INPUT_DIR="$in/missing" GODAEMONHUNTER_OUT_DIR="$out" \
+    GODAEMONHUNTER_WORK_DIR="$scratch" GOMOUNT_BIN="$work/gomount" \
+    "$work/godaemonhunter" hunt >"$work/stdout" 2>"$work/stderr" || code=$?
+  [[ $code -eq 2 ]] || fail "config-error exit $code, want 2"
 
-    # argv debug pass-through (decision 16: the modes ride the dispatcher):
-    # gosyslog -f on the fixture streams records to stdout.
-    "$work/godaemonhunter" gosyslog -f "$in/var/log/syslog" -q \
-        >"$work/argv-out" 2>"$work/stderr" || fail "argv pass-through exit $?"
-    grep -q '"Tool":"gosyslog"' "$work/argv-out" || fail "argv pass-through emitted no gosyslog record"
+  # argv debug pass-through (decision 16: the modes ride the dispatcher):
+  # gosyslog -f on the fixture streams records to stdout.
+  "$work/godaemonhunter" gosyslog -f "$in/var/log/syslog" -q \
+    >"$work/argv-out" 2>"$work/stderr" || fail "argv pass-through exit $?"
+  grep -q '"Tool":"gosyslog"' "$work/argv-out" || fail "argv pass-through emitted no gosyslog record"
 
-    # stream-scoped run (decision 17: the parameter is a byakugan model
-    # word): `process` runs Layer 1 + that stream's parsers, nothing else.
-    out2="$work/out2"; mkdir -p "$out2"
-    env GODAEMONHUNTER_INPUT_DIR="$in" GODAEMONHUNTER_OUT_DIR="$out2" \
-        GODAEMONHUNTER_WORK_DIR="$scratch" GOMOUNT_BIN="$work/gomount" \
-        "$work/godaemonhunter" process >"$work/stdout" 2>"$work/stderr" || fail "stream run exit $?"
-    [[ "$(field status)" == "ok" ]] || fail "stream run status $(field status)"
-    [[ -d "$out2/goauditd" ]] || fail "process stream did not run goauditd"
-    [[ ! -d "$out2/gotrash" ]] || fail "gotrash ran outside its stream"
-    [[ -d "$out2/knowledge" ]] || fail "stream run skipped Layer 1"
-    "$work/godaemonhunter" registry >/dev/null 2>&1 && fail "unfed model word accepted"
+  # stream-scoped run (decision 17: the parameter is a byakugan model
+  # word): `process` runs Layer 1 + that stream's parsers, nothing else.
+  out2="$work/out2"
+  mkdir -p "$out2"
+  env GODAEMONHUNTER_INPUT_DIR="$in" GODAEMONHUNTER_OUT_DIR="$out2" \
+    GODAEMONHUNTER_WORK_DIR="$scratch" GOMOUNT_BIN="$work/gomount" \
+    "$work/godaemonhunter" process >"$work/stdout" 2>"$work/stderr" || fail "stream run exit $?"
+  [[ "$(field status)" == "ok" ]] || fail "stream run status $(field status)"
+  [[ -d "$out2/goauditd" ]] || fail "process stream did not run goauditd"
+  [[ ! -d "$out2/gotrash" ]] || fail "gotrash ran outside its stream"
+  [[ -d "$out2/knowledge" ]] || fail "stream run skipped Layer 1"
+  "$work/godaemonhunter" registry >/dev/null 2>&1 && fail "unfed model word accepted"
 fi
 
 echo "godaemonhunter contract smoke: PASS"

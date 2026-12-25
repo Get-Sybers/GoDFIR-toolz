@@ -1,0 +1,166 @@
+---
+# CI: a thin caller of BalrogsGate's reusable workflows, pinned to an exact
+# release. Every check reads its configuration from a file in this repository
+# (docker-bake.hcl, .shellcheckrc, .editorconfig and the files in .github/), so
+# a linter change is a reviewed diff here.
+#
+# Order: `changes`, `lint`, `docs` and `image-version` run first; `image` runs
+# only after lint and docs pass, unless `changes` said that nothing it depends
+# on changed; `verdict` holds every job to what the plan asked of it;
+# `all_green` passes on that verdict. `dockerfile-pin` is the name the ruleset
+# requires and passes on `image-version`.
+#
+# What no job here runs yet: conform.sh and cve-scan.sh, the Go modules' own
+# tests, ansible-lint and the Molecule scenarios of the collections, and the
+# contract tests of the images.
+# Raise the BalrogsGate tag in every `uses:` line together, in
+# build-container.yml too.
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+  push:
+    branches:
+      - main
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    # Weekly, on an unchanged tree: every image against the base images and the
+    # vulnerability database as they stand that day.
+    - cron: "19 5 * * 1"
+
+permissions:
+  contents: none
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@v0.3.0
+    permissions:
+      contents: read
+    with:
+      # Any change outside the documentation builds every image, except to a
+      # file that no image is built from: configuration the lint tier reads on
+      # every event, the inventory, the local tools, and the collections that
+      # run the images.
+      not-needed: |
+        .ansible-lint
+        .editorconfig
+        .gitattributes
+        .gitignore
+        .gitleaksignore
+        .shellcheckrc
+        .github/.editorconfig-checker.json
+        .github/.gitleaks.toml
+        .github/.pre-commit-config.yaml
+        .github/.yamllint
+        .github/dependabot.yml
+        .github/pinact.yaml
+        .github/zizmor.yml
+        ansible.cfg
+        ansible_collections/*
+        build-all.sh
+        conform.sh
+        cve-scan.sh
+        go.work
+        images.yml
+        Makefile
+        scripts/*
+
+  lint:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@v0.3.0
+    permissions:
+      contents: read
+    with:
+      must-have: >-
+        docker-bake.hcl .hadolint.yaml images.yml Makefile .ansible-lint
+        .shellcheckrc .editorconfig-checker.json
+        .github/pull_request_template.md .github/pinact.yaml .github/zizmor.yml
+
+  docs:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@v0.3.0
+    permissions:
+      contents: read
+
+  # A changed image ships as a new version: a pull request that changes a
+  # tool's Dockerfile raises its GODFIR_RELEASE (semver: a breaking change to
+  # our contract is major, a new capability in our code minor, everything else,
+  # raises of a dependency included, patch).
+  image-version:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@v0.3.0
+    permissions:
+      contents: read
+    with:
+      version-arg: GODFIR_RELEASE
+
+  image:
+    needs:
+      - changes
+      - lint
+      - docs
+    # Runs unless the plan said in so many words that it is not needed.
+    if: needs.changes.outputs.run != 'false'
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@v0.3.0
+    permissions:
+      contents: read
+    with:
+      bake-target: default
+      version-arg: GODFIR_RELEASE
+
+  verdict:
+    if: ${{ always() }}
+    needs:
+      - changes
+      - lint
+      - docs
+      - image-version
+      - image
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@v0.3.0
+    permissions:
+      contents: none
+    with:
+      results: ${{ toJSON(needs) }}
+      # Only a plan that said `false` lets the gate off.
+      not-needed: ${{ needs.changes.outputs.run == 'false' && 'image' || '' }}
+
+  all_green:
+    name: all_green
+    if: ${{ always() }}
+    needs:
+      - verdict
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: none
+    timeout-minutes: 2
+    steps:
+      - name: The verdict passed
+        env:
+          VERDICT: ${{ needs.verdict.result }}
+        run: test "$VERDICT" = success
+
+  # The check the ruleset of main requires, under the name it has there. It can
+  # go once the ruleset requires all_green.
+  dockerfile-pin:
+    name: dockerfile-pin
+    if: ${{ always() }}
+    needs:
+      - image-version
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: none
+    timeout-minutes: 2
+    steps:
+      - name: Every changed Dockerfile raised its version
+        env:
+          RESULT: ${{ needs.image-version.result }}
+        run: test "$RESULT" = success

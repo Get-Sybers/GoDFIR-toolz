@@ -1,3 +1,4 @@
+---
 namespace: get_sybers
 name: godfir_run
 version: 0.2.10
@@ -15,7 +16,12 @@ license:
   - Apache-2.0
 dependencies:
   community.docker: ">=3.10.3,<5.0.0"
-tags: [dfir, forensics, docker, security, run]
+tags:
+  - dfir
+  - forensics
+  - docker
+  - security
+  - run
 repository: https://github.com/Get-Sybers/GoDFIR-toolz
 issues: https://github.com/Get-Sybers/GoDFIR-toolz/-/issues
 build_ignore:

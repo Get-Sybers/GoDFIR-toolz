@@ -61,7 +61,7 @@ filesystem surfaces as a Go error rather than a kernel fault, and the
 backend runs anywhere a Go binary runs, including containers with no
 `/dev/fuse`.
 
-```
+```text
 gomount ls     <image> [path]      list a directory (default: the volume root)
 gomount cat    <image> <path>      write a file's bytes to stdout
 gomount stat   <image> <path>      print one entry's metadata
@@ -152,7 +152,7 @@ docker run --rm -it --device /dev/fuse \
   get-sybers/gomount:latest mount /evidence/disk.E01
 ```
 
-```
+```text
 gomount mount  [--read-only] [--mount-point PATH] [--volume N] [--work PATH] \
                [--no-self-unshare] [--foreground] <image>
 gomount umount [--mount-point PATH] [--work PATH]
@@ -184,7 +184,7 @@ the `mount` verb additionally needs `--device /dev/fuse`.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | success |
 | 1 | read/stream verbs: usage or fatal error (unknown verb, missing image, unreadable volume, mount failure); `materialise`: nothing pulled (no artefact of the sets on the volume) |
 | 2 | `materialise`: config error (usage, unknown `--set`, bad `--select`, unwritable `--out`) |

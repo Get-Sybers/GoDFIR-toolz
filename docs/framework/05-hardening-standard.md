@@ -152,7 +152,7 @@ CI cross-checks it against the actual filesystem
 ([§6.4](06-verification-gate.md)); DX_DFIR can read it with `docker export`
 without a shell in the image.
 
-```
+```text
 schema=1
 tool=<tool>
 user=dfir uid=2000 gid=2000
@@ -161,7 +161,7 @@ shell=false python=false pkg_mgr=false
 ```
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `schema` | record format version; `1` |
 | `tool` | the tool name; equals `com.get-sybers.tool` |
 | `user`, `uid`, `gid` | the runtime identity; always `dfir 2000 2000` |
@@ -221,7 +221,7 @@ Three kinds of deviation are sanctioned, each declared in `/etc/dfir-hardened`
 and justified in the Dockerfile header:
 
 | Deviation | Declared as | Current holders |
-|---|---|---|
+| --- | --- | --- |
 | dynamic runtime (glibc + `.so`) | `static_binary=false` | anamnesis (MemProcFS), plaso (libyal) |
 | interpreter retained | `python=true` | plaso, byakugan |
 | shell retained | `shell=true` | plaso (wrappers), signatures (YARA scan loop), gomount (fusermount) |

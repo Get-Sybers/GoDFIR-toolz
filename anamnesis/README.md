@@ -29,7 +29,7 @@ recursively (symlinks ignored); every file matched by extension `.raw .mem
 ## Env
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `ANAMNESIS_INPUT_DIR` | `/input` | memory image tree (recursed; symlinks ignored) — the input mount |
 | `ANAMNESIS_OUT_DIR` | `/out` | output root — one folder per image, `/` and spaces folded to `_` |
 | `ANAMNESIS_PLUGINS` | *(empty)* | comma-separated collector names; empty = the default CAR set |
@@ -93,7 +93,7 @@ image itself.
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | every image processed, or nothing to do (no image found, or all already up to date) |
 | 1 | nothing produced and something failed |
 | 2 | config error — the memory dir is missing or not a directory, the output dir is not writable |

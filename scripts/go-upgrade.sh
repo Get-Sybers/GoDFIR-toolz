@@ -20,21 +20,33 @@ set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 2
 ROOT="$PWD"
 
-TOOLVER=$(go env GOVERSION | sed 's/^go//')   # e.g. 1.26.0
+TOOLVER=$(go env GOVERSION | sed 's/^go//') # e.g. 1.26.0
 
 modules() {
-  if [[ $# -gt 0 ]]; then printf '%s\n' "$@"; return; fi
+  if [[ $# -gt 0 ]]; then
+    printf '%s\n' "$@"; return
+  fi
   go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p'
 }
 
-mapfile -t MODS < <(modules "$@")   # array preserves paths with spaces; no word-split/glob
+mapfile -t MODS < <(modules "$@") # array preserves paths with spaces; no word-split/glob
 for m in "${MODS[@]}"; do
-  d="$ROOT/${m#./}"; name="${m#./}"
+  d="$ROOT/${m#./}"
+  name="${m#./}"
   [[ -f "$d/go.mod" ]] || continue
-  case "$name" in */goyara) pkg-config --exists yara 2>/dev/null || { echo "skip $name (needs libyara)"; continue; };; esac
+  case "$name" in
+    */goyara)
+      pkg-config --exists yara 2>/dev/null || {
+        echo "skip $name (needs libyara)"; continue
+      }
+      ;;
+    *) ;;
+  esac
   echo ">> upgrading $name"
-  ( cd "$d" && go get -u ./... && go mod edit -go="$TOOLVER" && go mod tidy ) \
-    || { echo "upgrade failed in $name" >&2; exit 1; }
+  (cd "$d" && go get -u ./... && go mod edit -go="$TOOLVER" && go mod tidy) \
+    || {
+      echo "upgrade failed in $name" >&2; exit 1
+    }
 done
 
 # keep the workspace's own directive in step with the toolchain

@@ -27,7 +27,7 @@ variable overrides the default. `anamnesis` is the reference.
 These carry the same meaning in every tool:
 
 | Variable | Meaning | Default |
-|---|---|---|
+| --- | --- | --- |
 | `<TOOL>_INPUT_DIR` | the read-only evidence tree, recursed | `/input` |
 | `<TOOL>_OUT_DIR` | the output root; one subfolder per input item | `/output` |
 | `<TOOL>_WORK_DIR` | scratch, writable | `/work` |
@@ -38,14 +38,14 @@ These carry the same meaning in every tool:
 ## 3.4 Volume convention
 
 | Mount | Mode | Default path | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | input | **ro** | `/input` (or tool-specific, e.g. `/mem`) | evidence; never written |
 | output | rw | `/output` (or `/out`) | one subfolder per input item |
 | work | rw (tmpfs) | `/work` or `/tmp` | scratch; survives a `--read-only` rootfs |
 
 The runtime posture DX_DFIR applies, and which the contract assumes:
 
-```
+```text
 --rm --network none --read-only --tmpfs /work:...uid=2000 \
 --cap-drop ALL --security-opt no-new-privileges
 ```
@@ -63,7 +63,7 @@ persists across runs, and runs fully offline.
 The table is uniform across all tools:
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | success — work done, or already up-to-date and not forced |
 | 1 | nothing produced / nothing to do — no inputs found, empty tree |
 | 2 | config error — bad variable, missing required mount, unreadable input |
@@ -134,7 +134,7 @@ outputs:
 Field reference:
 
 | Key | Meaning |
-|---|---|
+| --- | --- |
 | `tool` | the tool name; equals `com.get-sybers.tool` and the `images.yml` entry |
 | `image` | the image reference DX_DFIR runs |
 | `entrypoint` | `self-orchestrating` (one binary, no-arg batch), `multi-tool` (dispatcher, [§4.3](04-self-orchestration.md)), or `argv` (declared deviation, streaming tools) |

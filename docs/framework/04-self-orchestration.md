@@ -61,7 +61,7 @@ header, and are gated accordingly ([§5.9](05-hardening-standard.md)).
 ## 4.4 Behaviour summary
 
 | Invocation | Mode | Who uses it | Exit semantics |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `docker run … <image>` | batch over `<TOOL>_INPUT_DIR` | DX_DFIR, CI | uniform table (§3.5) |
 | `docker run … <image> <sub-tool>` | dispatcher → batch for that sub-tool | DX_DFIR, CI (multi-tool images only) | uniform table (§3.5) |
 | `docker run … <image> -f <item> …` | single-item pass-through | operators, debugging | tool's existing argv meanings |

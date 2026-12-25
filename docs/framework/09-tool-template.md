@@ -8,7 +8,7 @@ tool logic left as a stub.
 
 ## 9.1 Skeleton
 
-```
+```text
 _template/
 ├── Dockerfile
 ├── contract.yml

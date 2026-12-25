@@ -24,7 +24,7 @@ ARG TOOL_VERSION=2.0.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.1
+ARG GODFIR_RELEASE=v0.2.2
 
 # glibc builder, NOT alpine: purego's cgo-free dlopen still links libc, so the
 # binary carries a dynamic loader reference — built on musl it cannot exec on
@@ -32,6 +32,8 @@ ARG GODFIR_RELEASE=v0.2.1
 FROM golang:${GO_VERSION}-trixie AS build
 ARG ANAMNESIS_REF
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
+# ANAMNESIS_REF is the pin, a tag or a commit; hadolint sees no version in it
+# hadolint ignore=DL3062
 RUN go install -trimpath -ldflags='-s -w' -tags memprocfs \
       "github.com/Get-Sybers/Anamnesis/cmd/anamnesis@${ANAMNESIS_REF}"
 # build-stage sanity gate
@@ -41,7 +43,7 @@ RUN /go/bin/anamnesis --version
 # lands in the cache under its resolved pseudo-version, not the raw ref, and
 # this stage's cache holds exactly one anamnesis version either way.
 RUN set -eux; \
-    MODDIR="$(ls -d "$(go env GOMODCACHE)"/github.com/\!get-\!sybers/\!anamnesis@* | head -n 1)"; \
+    MODDIR="$(find "$(go env GOMODCACHE)/github.com/!get-!sybers" -maxdepth 1 -name '!anamnesis@*' -print -quit)"; \
     cp -a "$MODDIR/seeds/anamnesis-offsets" /seed-offsets; \
     cp -a "$MODDIR/seeds/anamnesis-signatures" /seed-signatures
 

@@ -13,7 +13,7 @@ ARG GOMOUNT_VERSION=0.4.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.3.0
+ARG GODFIR_RELEASE=v0.3.1
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount), static (CGO off). log2timeline reads a UAC
@@ -31,10 +31,16 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends build-essential pkg-config \
         zlib1g-dev libssl-dev libfuse3-dev git; \
+    # plaso's sister libraries, as they stood for this tag: their next releases
+    # are made for the next plaso (dtfabric 20261220 refuses a definition that
+    # 20261027 has twice). Raise them together with PLASO_VERSION
+    printf '%s\n' acstore==20260411 dfdatetime==20261027 dfvfs==20260924 \
+      dfwinreg==20260411 dtfabric==20260506 > /tmp/constraints.txt; \
     # the upstream git tag, not PyPI: upstream tags (20261027) run ahead of
-    # the PyPI release train; the tag is the pin, dependencies still resolve
-    # from PyPI as wheels
-    pip wheel --no-cache-dir --wheel-dir /wheels "plaso @ git+https://github.com/log2timeline/plaso@${PLASO_VERSION}"
+    # the PyPI release train; the tag is the pin, the other dependencies still
+    # resolve from PyPI as wheels
+    pip wheel --no-cache-dir --wheel-dir /wheels --constraint /tmp/constraints.txt \
+      "plaso @ git+https://github.com/log2timeline/plaso@${PLASO_VERSION}"
 
 FROM ${BASE} AS hardened
 ARG DFIR_UID=2000
@@ -42,7 +48,7 @@ ARG DFIR_GID=2000
 ARG PLASO_VERSION
 COPY --from=wheels /wheels /wheels
 RUN set -eux; \
-    pip install --no-cache-dir --no-index --find-links /wheels plaso; \
+    pip install --no-cache-dir --no-index --find-links /wheels "plaso==${PLASO_VERSION}"; \
     rm -rf /wheels; \
     ln -s /usr/local/bin/log2timeline /usr/local/bin/log2timeline.py; \
     ln -s /usr/local/bin/psort /usr/local/bin/psort.py; \

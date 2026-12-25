@@ -14,8 +14,8 @@ MODULES = $(shell go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p')
 # skip a module needing a CGO library we lack (goyara/libyara)
 define run_go
 @set -e; for m in $(MODULES); do \
-  case $$m in */goyara) pkg-config --exists yara 2>/dev/null || { echo ">> $$m (skip: libyara absent)"; continue; };; esac; \
-  echo ">> $$m"; (cd $$m && $(1)); \
+	case $$m in */goyara) pkg-config --exists yara 2>/dev/null || { echo ">> $$m (skip: libyara absent)"; continue; };; esac; \
+	echo ">> $$m"; (cd $$m && $(1)); \
 done
 endef
 

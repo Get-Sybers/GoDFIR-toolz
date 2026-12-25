@@ -25,7 +25,7 @@ responsibilities toward a tool image:
    host ([03](03-environment-contract.md)).
 
 | Concern | Producer — GoDFIR-toolz | Consumer — DX_DFIR |
-|---|---|---|
+| --- | --- | --- |
 | Dockerfile, build shape, hardening | owns | — |
 | Verifying hardening (surface scan, self-declaration, labels) | owns, in CI | — |
 | Contract conformance, idempotency, summary schema | owns, in CI | — |
@@ -47,7 +47,7 @@ external control node in either phase, and there is no long-running service.
 A tool image has two phases with nothing shared between them:
 
 | Phase | What runs | Reads | Produces |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Build** | `hardening/harden.yml` through a throwaway Ansible install (Shape B), or nothing beyond a static `go build` (Shape A) | pinned build-args, `images.yml` source refs, checksum-verified upstream inputs | a distroless runtime stage; the `/etc/dfir-hardened` self-declaration; the label set |
 | **Run** | the tool binary as `ENTRYPOINT`, invoked with no arguments | the `<TOOL>_*` environment and the declared mounts | one output subfolder per discovered input, exactly one JSON summary line on stdout, a uniform exit code |
 
@@ -106,7 +106,7 @@ An image is defined by its declaration, and CI proves the built image matches
 it. The declaration is the union of:
 
 | Part | Declares |
-|---|---|
+| --- | --- |
 | `contract.yml` | the interface: variables, mounts, exit codes, summary schema, output layout |
 | `images.yml` | the inventory entry: image name, per-tool version, build-args, source refs |
 | pinned Dockerfile inputs | Go toolchain version, base images, upstream release checksums and key fingerprints |

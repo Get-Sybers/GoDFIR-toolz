@@ -114,7 +114,7 @@ The Windows shape being replicated, and the two log2timeline couplings being
 removed:
 
 | Piece | Windows today | Linux today | Linux target |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Per-artefact parsers | 12 static Go tools (goevtx, gomft, gore, …) | Plaso parsers (syslog, utmp, cron, …) inside `log2timeline` | 12 static Go tools (§4) |
 | Shared runtime | `batch.go`, byte-identical copy in every tool dir | — | the `pinfo` module (§3), imported not copied |
 | Extraction from disk images | Plaso `image_export` + filter file in the lane; `gomount materialise` (Windows artefact sets) and `stream`→`--tar` already started as the native replacement | Plaso `log2timeline` over the whole image | `gomount materialise --set linux-core` (§5) — the same native path, second OS |
@@ -148,7 +148,7 @@ run-introspection role plaso's `pinfo` plays for a `.plaso` storage (§3.5).
 `github.com/Get-Sybers/GoDFIR-toolz/pinfo`, with no dependency on any parser
 and no cgo:
 
-```
+```text
 pinfo/
 ├── go.mod
 ├── batch/      the runtime: env contract, discovery loop, per-item .part
@@ -335,7 +335,7 @@ is clean-roomed from its documentation — these are documented formats, and
 clean-room over an `io.ReaderAt` is how gomount's partition code was built.
 
 | Tool | Daemon | Reads | Artefacts | Phase |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `gojournal` | systemd-journald — the relay every daemon logs through | writes | systemd journal `*.journal` files | P1 |
 | `goauditd` | auditd / kauditd | writes | auditd `audit.log*` | P1 |
 | `gowtmp` | the login machinery (login, sshd, systemd-logind) | writes | wtmp/utmp/btmp, lastlog, wtmpdb | P0 (pilot) |
@@ -434,8 +434,8 @@ What is parsed and the known format edges:
   reference that the format is tractable, not code to reuse); the format is
   documented by systemd.
 - **`goauditd`** — audit.log text records; records sharing one
-  `msg=audit(sec.usec:serial)` are coalesced into one event (SYSCALL + EXECVE
-  + PATH + CWD + PROCTITLE …), hex-encoded fields (proctitle, quoted execve
+  `msg=audit(sec.usec:serial)` are coalesced into one event (SYSCALL +
+  EXECVE + PATH + CWD + PROCTITLE …), hex-encoded fields (proctitle, quoted execve
   args) decoded, argv reassembled in order — the execve stream is the CAR
   `process` feed. Candidate: `elastic/go-libaudit` (Apache-2.0) for record
   parsing/coalescing rules.
@@ -542,7 +542,7 @@ targets unfollowed, nlink — plus **allocation state** and a per-backend
 rather than bolted on) with backends:
 
 | FS | Detection | Notes | Candidates |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | ext2/3/4 | magic `0xEF53` at sb+56 | crtime from 256-byte inodes; extents and legacy block maps | `masahiro331/go-ext4-filesystem`, `dsoprea/go-ext4` |
 | XFS | `XFSB` at 0 | v5 crtime | `masahiro331/go-xfs-filesystem` |
 | Btrfs | magic at 0x10040 | subvolumes = the snapshot backend (§6.1); no production pure-Go reader exists — **the largest single build item**, clean-room | — |
@@ -563,7 +563,7 @@ Linux images are rarely partition→filesystem. Between `partition` and `fsx`
 sits a container-peeling layer, applied repeatedly until a filesystem is
 reached:
 
-```
+```text
 image (raw | E01 | qcow2 …)
   └─ partition (MBR/GPT/Apple Partition Map — exists today)
        └─ mdraid?  (superblock 1.x; RAID 0/1 assembly)          [P4]
@@ -600,7 +600,6 @@ detected by content, each presenting the raw disk it holds to the partition
 layer.
 
 ### 5.4 `materialise --set linux-core` and `timeline`
-
 
 - **`linux-core`** joins `materialise-sets.yml` (same embedded catalogue, same
   glob + siblings semantics): `var/log/**` (journal, audit, wtmp/btmp,
@@ -647,7 +646,7 @@ item a kind, whatever metadata survives, and content where it is still
 addressable:
 
 | Kind | What it is | Backend |
-|---|---|---|
+| --- | --- | --- |
 | `lost_found` | fsck-recovered orphans under `lost+found/` (`#<inode>` names — the original path is gone, the inode metadata and content are not) | ext4, XFS (`xfs_repair`), Btrfs (`check --repair`) |
 | `orphan_inode` | unlinked-but-intact inodes: the superblock orphan list and inode-table sweep for in-range inodes with no directory entry | ext4 first |
 | `deleted_dirent` | names still readable in directory-block slack — the *filename and parent* of a deleted file, joined to its inode when that survives | ext4, vfat (0xE5 entries) |
@@ -811,7 +810,7 @@ definitions (byakugan's model decides the final shapes; §4.1 fixes what the
 parsers owe them):
 
 | Source | CAR object · action | Standing today |
-|---|---|---|
+| --- | --- | --- |
 | `gowtmp` | `user_session` login/logout (record types 6/7/8; others stay raw) | replaces `l2t_utmp`/`l2t_utmpx` |
 | the `pinfo/families` typed events — from `gojournal` (the primary pathway) and `gosyslog` (fallback) alike | `user_session` / authentication | replaces the `l2t_text` ssh view; one map serves both sources |
 | `goauditd` execve events | `process` create/execute — argv, uids, tty carried | new coverage |
@@ -885,7 +884,7 @@ Each phase ends with the gate green over its fixtures and the DX_DFIR light
 corpus run green; no consumer switch precedes its producer piece.
 
 | Phase | Scope | Lands | Proves |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **P0** | `pinfo` + pilot | the module (batch port + envelope + tstamp + report), `gowtmp` built on it, conform.sh/module CI, repo-root build shape | the module and build shape work end-to-end on the smallest real parser |
 | **P1** | core parsers | `gojournal`, `goauditd`, `gosyslog`, `goshell`, `gousers`, `gocron`, `gounit`, `gotrash`; tools join the lane list | staged/loose Linux evidence parses natively — no Plaso in that path |
 | **P2** | image path — **built** (the lane's export run remains) | gomount: `fsx`, ext4/ext2 + XFS v5 + vfat backends, LVM (linear/striped, `--lv`), `identify`, `linux-core` materialise with the origin-record manifest and `--max-file-size`, `timeline` with allocation state and `--hash`; ext4 residue kinds — `lost+found`, orphan inodes, deleted dirents (§5.5), staged by `materialise --residue`; fixtures built with the real mkfs tools; lane adds the native export run (consumer side) | a plain or LVM Linux disk image processes end-to-end with the Plaso image absent, residue included |
@@ -906,7 +905,7 @@ snapshot story. Each is a one-page decision when its time comes.
 ### 11.1 Decided by this plan
 
 | # | Decision |
-|---|---|
+| --- | --- |
 | 1 | **The rules** (stated in full after the abstract): (1) the Go toolz never replace byakugan and never use its synthetic joining guids — parsers extract everything byakugan needs to do its job, and nothing on the Go side synthesises, joins or normalises; (2) the toolz are treated as parsers with plaso-grade provenance — every record traceable to its parser, its source file, and where that file existed |
 | 2 | No log2timeline anywhere in the Linux path; Plaso remains for the Windows export stage and as a bring-up cross-check only |
 | 3 | The shared runtime is a real module, `pinfo`, at the repo root; Linux tools are born on it; the byte-identical-`batch.go` rule remains for the Windows tools until their adoption phase |

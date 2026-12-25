@@ -1,0 +1,22 @@
+---
+# hadolint — https://github.com/hadolint/hadolint
+# BalrogsGate's container gate lints every Dockerfile of docker-bake.hcl with
+# this file. A rule is left out only where the images break it on purpose; a
+# single line that breaks one for a reason says so in the Dockerfile.
+ignored:
+  # Debian packages are not pinned: the base image and its packages are taken
+  # as they are on the day of the build, security updates included, and Debian
+  # removes a version once it is superseded, so a pin would break the build.
+  # What decides an image's behaviour is pinned: every tool, by version and
+  # checksum.
+  - DL3008
+  # A stage is copied whole on purpose: the hardened file system is flattened
+  # into a scratch image, so that nothing the hardening removed is left in a
+  # lower layer (docs/framework/05-hardening-standard.md).
+  - DL3067
+  # Consecutive RUN lines in a build stage cost nothing: only the last stage
+  # ships, and each line there is one step with its own sanity check.
+  - DL3059
+  # The last command of every pipe is the check itself (sha256sum -c, grep -q),
+  # and Debian's /bin/sh has no pipefail to set.
+  - DL4006

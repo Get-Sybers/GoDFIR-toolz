@@ -1,3 +1,4 @@
+---
 # molecule fixture manifest — the two FROM-scratch stand-ins the scenario builds
 namespace: get-sybers
 images:

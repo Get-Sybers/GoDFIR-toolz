@@ -11,7 +11,7 @@ side that produces and pushes them.
 
 ## Layout (ansible-standards §1)
 
-```
+```text
 ansible_collections/get_sybers/godfir_build/
 ├── galaxy.yml            # namespace/name/version + community.docker dependency
 ├── requirements.yml      # the single source of exact Ansible pins (§2)

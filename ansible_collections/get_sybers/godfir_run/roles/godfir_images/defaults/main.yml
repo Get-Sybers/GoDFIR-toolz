@@ -2,24 +2,13 @@
 # one knob renames the whole image family
 godfir_images_namespace: get-sybers
 
-# where the published images live. The lanes and contracts reference the
-# local name get-sybers/<tool>:latest; ensure_present pulls
-# <registry>/<tool>@<digest> (or :<release>, below) and tags it to that local
-# name, so nothing downstream has to carry a registry-qualified ref.
+# where the published images live. The lanes and contracts reference the local
+# name get-sybers/<tool>:latest; ensure_present pulls <registry>/<tool>:<release>
+# and tags it to that name, so nothing downstream carries a registry-qualified ref.
 godfir_images_registry: ghcr.io/get-sybers/godfir-toolz
-# what to pull: each image's `release:` in the manifest is the ONE source of
-# its tag (kept in step with its Dockerfile's GODFIR_RELEASE — releases move
-# per image, never as one floating tag, standards §31). ensure_present always
-# pulls <registry>/<tool>:<release>, so the local image keeps its readable
-# version tag; the manifest's `digest:` — the content digest the Build & Push
-# workflow pushed for that release — is then VERIFIED against the pulled image
-# (its RepoDigests must carry <registry>/<tool>@<digest>), never used as the
-# pull ref. A present image is held to the same digest — re-pulled and re-verified
-# if its RepoDigests no longer carry it. An image with no recorded digest is
-# pulled by tag and not verified.
-# Setting godfir_images_tag non-empty overrides every image to that one tag
-# (fixtures, pinning a whole older wave) and bypasses the digest check; it is
-# never 'latest'.
+# empty = each image at the manifest's `release:`, verified against its `digest:`
+# (README, "Registry pull, local name"). Non-empty = every image at that one tag
+# (fixtures, pinning a whole older wave), the digest check bypassed; never 'latest'.
 godfir_images_tag: ""
 godfir_images_releases: >-
   {{ dict(godfir_images_manifest.images | default([])
@@ -37,9 +26,8 @@ godfir_images_uid: 2000
 # gid follows the uid unless set, so a lone uid override still yields a matched USER
 godfir_images_gid: "{{ godfir_images_uid }}"
 
-# the image manifest (images.yml) shipped with the role: verify's membership
-# gate and audit read it. Override the path to drive them off another manifest
-# (e.g. a molecule fixture, or the repo-root manifest in-repo).
+# the image manifest shipped with the role: verify's membership gate and audit read
+# it. Override the path for another one (a molecule fixture, the repo-root manifest).
 godfir_images_manifest_path: "{{ role_path }}/files/images.yml"
 godfir_images_manifest: >-
   {{ (lookup('file', godfir_images_manifest_path, errors='ignore') | default('', true) | from_yaml) or {} }}
