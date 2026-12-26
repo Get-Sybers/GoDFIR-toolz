@@ -25,7 +25,7 @@
     copies of `contract.yml` say so. No variable, default, mount or exit code
     changes.
 - **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
-  pinned to `v0.3.0`.**
+  pinned to `v0.4.0`.**
   - `ci.yml` is new. On every pull request it lints the whole tree, checks the
     documentation, and holds a changed Dockerfile to a raised
     `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
@@ -47,8 +47,9 @@
     and `godaemonhunter`. The scan refused 0.5.0 for a flaw in a library
     (CVE-2026-56851), which 0.6.0 fixes.
   - `godaemonhunter v0.4.2`: godaemonhunter 0.4.2 (was 0.4.1).
-  - `gowindowlicker v0.3.2` and `plaso v0.3.2`: gomount alone. Their own tools
-    were current (0.3.1 and 20261027).
+  - `gowindowlicker v0.3.3`: gowindowlicker 0.3.2 (was 0.3.1), with SQLite 1.64.0
+    and Go 1.27.5.
+  - `plaso v0.3.2`: gomount alone. plaso itself was current (20261027).
   - `anamnesis v0.2.3`: MemProcFS 5.19.7 (was 5.18.11). Anamnesis v1.1.2 was
     current.
   - `signatures v0.4.1`: YARA 4.6.0, built from its release tag (was Debian's
