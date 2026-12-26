@@ -10,7 +10,7 @@ set -u -o pipefail
 
 # ----------------------------------------------------------------------------- config
 GOMOUNT_BIN="${GOMOUNT_BIN:-gomount}"
-WORK="${WORK:-/work}" # writable scratch (also holds the image)
+WORK="${WORK:-/tmp/gomount-test}" # writable scratch (also holds the image)
 IMG="${IMG:-$WORK/ntfs.img}"
 MNT="${MNT:-/mnt/ntfs}"
 SECTORS="${SECTORS:-40960}" # 40960 * 512 = 20 MiB superfloppy

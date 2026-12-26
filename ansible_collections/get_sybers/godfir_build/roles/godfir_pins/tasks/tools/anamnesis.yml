@@ -4,19 +4,7 @@
   vars:
     godfir_pins_module: github.com/Get-Sybers/Anamnesis
     godfir_pins_file: anamnesis/Dockerfile
-    godfir_pins_arg: ANAMNESIS_REF
-
-# The engine's own version is not its module's tag, which stays at v1.
-- name: "godfir-pins | anamnesis: the version that release calls itself"
-  ansible.builtin.uri:
-    url: "https://raw.githubusercontent.com/Get-Sybers/Anamnesis/{{ godfir_pins_found.tag }}/CHANGELOG.md"
-    return_content: true
-  check_mode: false
-  register: godfir_pins_answer
-  until: godfir_pins_answer is succeeded
-  retries: 3
-  delay: 5
-  when: godfir_pins_take
+    godfir_pins_arg: TOOL_VERSION
 
 - name: "godfir-pins | anamnesis: its image"
   ansible.builtin.set_fact:
@@ -28,5 +16,5 @@
         value: "{{ godfir_pins_found.tag }}"
       - file: anamnesis/Dockerfile
         arg: TOOL_VERSION
-        value: "{{ godfir_pins_answer.content | regex_findall('(?m)^## .([0-9]+[.][0-9]+[.][0-9]+).') | first }}"
+        value: "{{ godfir_pins_found.version }}"
   when: godfir_pins_take
