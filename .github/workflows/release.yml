@@ -13,6 +13,8 @@
 # version, a signature, its provenance and the Git tag <tool>/vX.Y.Z. The run's
 # summary gives the digest to record in images.yml.
 name: Release an image
+# The name under which GitHub asks for the approval.
+run-name: ${{ inputs.image && format('Release {0}', inputs.image) || 'Check of the release workflow' }}
 
 on:
   workflow_dispatch:

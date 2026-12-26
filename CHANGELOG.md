@@ -119,8 +119,17 @@
   - `zeek` could not be built since its package repository, which keeps the
     newest release only, dropped 9.0.0. It ships Zeek 9.0.2 now.
 
-  Both `images.yml` copies keep the published releases and their digests until
-  Build & Push has published the new ones.
+  All eight are published. Both `images.yml` copies name these releases with the
+  digests that ghcr.io serves, so they are pulled by tag and verified by digest
+  (`get_sybers.godfir_run` 0.2.11):
+  - `signatures:v0.5.2` → `sha256:5a7f563bfaa1d402108e8c2dff19aefae0846256fea1cbc505c89738bd0130d2`
+  - `byakugan:v0.3.0` → `sha256:4d7e158987f48dad07ae78da56dafea1a7352a5234ee24fbe6382ae6109bbdba`
+  - `zeek:v0.2.3` → `sha256:23a9c53d541a2aef97247dc4978c94445a3ecd5eead88be7202c8e5f7af1684f`
+  - `anamnesis:v0.5.0` → `sha256:6b376f207a0672ab847262db12a793ba06afb027d960b5e66b9ee74d48e683be`
+  - `plaso:v0.3.4` → `sha256:e6604a60a2a798b21ed89eabc34e2cce30d395402c5f38596be38be46f311cd5`
+  - `gowindowlicker:v0.3.5` → `sha256:5601c0df68f98fbed3ed436721c41e1d5eef9bee3dbbcb045d29a625bdf63ede`
+  - `godaemonhunter:v0.4.4` → `sha256:c12b9f0caf3ec38dd01a005a7dd4e750f3f0927d27ac77bcd3ff8b09ac91be10`
+  - `gomount:v0.6.2` → `sha256:9442f5c19541ef5e6c3a3f9158e5c2cff8d2ec9979f0f9ee5ff19dd404e737db`
 - **Files brought to the lint rules, behaviour unchanged.** The `contract.yml`
   files are in block style and load to the same data; shell scripts, Markdown and
   YAML are formatted. `--help` of `conform.sh`, `cve-scan.sh` and `build-all.sh`
