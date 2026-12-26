@@ -6,16 +6,16 @@ namespace: get-sybers
 images:
   # ---- pipeline images (repo-root context)
   - name: signatures
-    release: v0.5.2
-    digest: sha256:5a7f563bfaa1d402108e8c2dff19aefae0846256fea1cbc505c89738bd0130d2
+    release: v0.5.3
+    digest: sha256:1bf63435e6ba05fb22eaaa4054bf8d328ed902fbc6ad373339730a6c8d60eddd
     aliases:
       - yara
       - suricata
       - hayabusa
       - zircolite
   - name: byakugan
-    release: v0.4.0
-    digest: sha256:b724d27bbbf7f4cdd3c583d56bb59c9bdddc614be6f853427845882d90dfced7
+    release: v0.4.2
+    digest: sha256:34b4f15464c4342c525b2b332a28859ecc1ab71613285cda72e0d9278ef077e1
     engine_ref: BYAKUGAN_REF
     env_args:
       - BYAKUGAN_REF
@@ -23,11 +23,11 @@ images:
       - mitrecar
       - car
   - name: zeek
-    release: v0.2.3
-    digest: sha256:23a9c53d541a2aef97247dc4978c94445a3ecd5eead88be7202c8e5f7af1684f
+    release: v0.2.4
+    digest: sha256:937b09049719be5962622c1104b68483f5585a3dcf27be91d63e1b7120ca5b2a
   - name: anamnesis
-    release: v0.5.0
-    digest: sha256:6b376f207a0672ab847262db12a793ba06afb027d960b5e66b9ee74d48e683be
+    release: v0.6.1
+    digest: sha256:91d5a09323f2a5753639c77edae97803b4cd2af292605e421b440eb45dad4c5e
     engine_ref: ANAMNESIS_REF
     env_args:
       - ANAMNESIS_REF
@@ -36,8 +36,8 @@ images:
     aliases:
       - memory
   - name: plaso
-    release: v0.3.4
-    digest: sha256:e6604a60a2a798b21ed89eabc34e2cce30d395402c5f38596be38be46f311cd5
+    release: v0.3.5
+    digest: sha256:5d2e958fd5e52adaa5d3964c5e35e29060fce4dafc3efa390fe8cae59a73eb29
     aliases:
       - log2timeline
       - psort
@@ -46,8 +46,8 @@ images:
   #      the gomount disk-image reader are go-installed from their published
   #      modules at build time), every parser a sub-tool
   - name: gowindowlicker
-    release: v0.3.5
-    digest: sha256:5601c0df68f98fbed3ed436721c41e1d5eef9bee3dbbcb045d29a625bdf63ede
+    release: v0.4.1
+    digest: sha256:f975e2cfd94c544d1a344edca9823037bfb7ebd0a688c3d4cb3c945feed0ca35
     aliases:
       - windowlicker
       - lick
@@ -84,8 +84,8 @@ images:
   # ---- the Linux matrix (go-installed from its published module; the shared
   #      gopinfo module arrives transitively)
   - name: godaemonhunter
-    release: v0.4.4
-    digest: sha256:c12b9f0caf3ec38dd01a005a7dd4e750f3f0927d27ac77bcd3ff8b09ac91be10
+    release: v0.5.0
+    digest: sha256:dd4fe711ac9819e72309d16ebbe952f7c9d38aa005e87142c94d56fa50fcbab4
     aliases:
       - daemonhunter
       - hunt
@@ -103,8 +103,8 @@ images:
       - gonetwork
       - goctl
   - name: gomount
-    release: v0.6.2
-    digest: sha256:9442f5c19541ef5e6c3a3f9158e5c2cff8d2ec9979f0f9ee5ff19dd404e737db
+    release: v0.7.1
+    digest: sha256:e17a9d5a2ac4ca21fda7a286da78f3ca79533f272459b7885549ea17e3f41f86
     context: gomount
     dockerfile: Dockerfile
 
