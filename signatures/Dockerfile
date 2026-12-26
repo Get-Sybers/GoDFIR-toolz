@@ -21,13 +21,13 @@ ARG SIGMA_COMMIT=7e5653f48a85fd2e12f79f2ead7451776e49dce0
 ARG DETECTRAPTOR_COMMIT=5d75cf8901e53d8bab1031e0f448d22929997e86
 ARG GO_IMAGE=golang:1.27-trixie
 # signatures-entry, with the rule importers and scan-list.sh of its release
-ARG TOOL_VERSION=0.6.0
-ARG GOYARA_VERSION=0.1.1
-ARG GOMOUNT_VERSION=0.6.0
+ARG TOOL_VERSION=0.6.1
+ARG GOYARA_VERSION=0.1.2
+ARG GOMOUNT_VERSION=0.6.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.5.0
+ARG GODFIR_RELEASE=v0.5.1
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount); CGO-free (the stream verb links nothing;

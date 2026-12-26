@@ -25,7 +25,7 @@
     copies of `contract.yml` say so. No variable, default, mount or exit code
     changes.
 - **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
-  pinned to `v0.4.0`.**
+  pinned to `v0.5.0`, which fails a pin that falls behind its latest release.**
   - `ci.yml` is new. On every pull request it lints the whole tree, checks the
     documentation, and holds a changed Dockerfile to a raised
     `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
@@ -42,17 +42,17 @@
     from. A new image is added there, in `images.yml` and in the `tool` list of
     `build-container.yml`.
 - **Every image builds the latest release of its tools.** Raised:
-  - `gomount v0.6.0`: gomount 0.6.0 (was 0.4.0), which reads ordinary archives
+  - `gomount v0.6.1`: gomount 0.6.1 (was 0.4.0), which reads ordinary archives
     too. The same gomount is baked into `signatures`, `plaso`, `gowindowlicker`
     and `godaemonhunter`. The scan refused 0.5.0 for a flaw in a library
-    (CVE-2026-56851), which 0.6.0 fixes.
-  - `godaemonhunter v0.4.2`: godaemonhunter 0.4.2 (was 0.4.1).
-  - `gowindowlicker v0.3.3`: gowindowlicker 0.3.2 (was 0.3.1), with SQLite 1.64.0
+    (CVE-2026-56851), which later ones fix.
+  - `godaemonhunter v0.4.3`: godaemonhunter 0.4.3 (was 0.4.1).
+  - `gowindowlicker v0.3.4`: gowindowlicker 0.3.3 (was 0.3.1), with SQLite 1.64.0
     and Go 1.27.5.
-  - `plaso v0.3.2`: gomount alone. plaso itself was current (20261027).
+  - `plaso v0.3.3`: gomount alone. plaso itself was current (20261027).
   - `anamnesis v0.2.3`: MemProcFS 5.19.7 (was 5.18.11). Anamnesis v1.1.2 was
     current.
-  - `signatures v0.4.1`: YARA 4.6.0, built from its release tag (was Debian's
+  - `signatures v0.5.1`: YARA 4.6.0, built from its release tag (was Debian's
     4.5.2); Suricata 8.0.9 from Debian's backports (was 7.0.10), with ET Open's
     rules for the 8.0 series; Hayabusa 4.6.0 (was 4.1.0); Zircolite 4.12.0 (was
     4.10.2), with the SigmaHQ revision its own rulesets come from; DetectRaptor of
@@ -63,17 +63,18 @@
 - **The images stay on the latest releases.** The new role
   `get_sybers.godfir_build.godfir_pins` finds the latest release of every tool,
   writes the pins and raises the version of each image that changed. The weekly
-  Update pins workflow runs it and opens the pull request. A third party's release
+  Update pins workflow runs it and opens the pull request. Dependabot takes
+  BalrogsGate and the modules of Get-Sybers without its cooldown. A third party's release
   has to be 7 days old first; a pin is never lowered. `get_sybers.godfir_build`
   0.3.0.
 - **`signatures` follows its tools.** Hayabusa 4.6 leaves out the rules that need
   file or registry auditing unless it is asked for them, so the lane asks
   (`--enable-sacl-rules`) and loses no detection. gomount's exit 2, some files of
   an image could not be read, is a warning now and keeps the hits, as goyara's is.
-- **`signatures v0.5.0`: its scanner comes from the releases of
+- **`signatures v0.5.1`: its scanner comes from the releases of
   [DeezzDetections](https://github.com/Get-Sybers/DeezzDetections).** That repository took
   this code over on 22 December, and the image was still built from the copy here.
-  It installs `signatures-entry` 0.6.0 and goyara 0.1.1 from the published modules
+  It installs `signatures-entry` 0.6.1 and goyara 0.1.2 from the published modules
   now, and takes the rule importers and `scan-list.sh` from the same release.
   - **The copy is gone** (`signatures/*.go`, `signatures/goyara/`, the importers).
     The Dockerfile, the contract, the contract test and its fixtures stay.
