@@ -1,0 +1,65 @@
+---
+# Release one tool image, at the version its Dockerfile holds. Started by hand
+# from main. GitHub then asks the owner, in the environment `release`, and
+# nobody else can answer: BalrogsGate stops the run before the question if that
+# is not so.
+#
+# The version is the GODFIR_RELEASE of the tool's Dockerfile, raised in the pull
+# request that changes the image and reviewed there. It is never an input of
+# this workflow. A version that is published already is refused before the owner
+# is asked: a released tag never changes.
+#
+# The image is pushed under a candidate tag, scanned, and only then gets its
+# version, a signature, its provenance and the Git tag <tool>/vX.Y.Z. The run's
+# summary gives the digest to record in images.yml.
+name: Release an image
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image to release, at the version its Dockerfile holds
+        required: true
+        type: choice
+        options:
+          - signatures
+          - byakugan
+          - zeek
+          - anamnesis
+          - plaso
+          - gowindowlicker
+          - godaemonhunter
+          - gomount
+      latest:
+        description: Move the tag latest to it too
+        required: false
+        type: boolean
+        default: false
+  # Checks this file, and releases nothing: a pull request that changes it.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+
+permissions:
+  contents: none
+
+# One release of an image at a time, and never one cut off halfway.
+concurrency:
+  group: release-${{ inputs.image || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-release-image.yml@v0.7.0
+    permissions:
+      actions: read # who may approve, and who did
+      contents: write # the Git tag of the release
+      packages: write # the image, on ghcr.io
+      id-token: write # the identity it is signed with
+      attestations: write # its provenance
+    with:
+      image: ${{ inputs.image }}
+      version-arg: GODFIR_RELEASE
+      platforms: linux/amd64
+      # A pull request has no such input, and an empty value is refused.
+      latest: ${{ inputs.latest == true }}

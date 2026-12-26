@@ -27,7 +27,7 @@
     copies of `contract.yml` say so. No variable, default, mount or exit code
     changes.
 - **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
-  pinned to `v0.6.0`, which fails a pin that falls behind its latest release.**
+  pinned to `v0.7.0`, which fails a pin that falls behind its latest release.**
   - `ci.yml` is new. On every pull request it lints the whole tree, checks the
     documentation, and holds a changed Dockerfile to a raised
     `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
@@ -35,14 +35,15 @@
     eight images without a cache and scans each with Trivy.
   - **A policy change:** a HIGH or CRITICAL finding that has a fix now fails the
     pull request. A finding without a fix does not.
-  - `build-container.yml` stays the manual release behind the `production`
-    environment, for `linux/amd64`. It now runs from `main` only, refuses a
-    version that is published already before anybody is asked to approve,
-    pushes a candidate, scans that, and gives the same digest the version's
-    tag. Its build uses no cache.
+  - `release.yml` releases one image by hand, for `linux/amd64`, in place of
+    `build-container.yml`. The owner is asked for every release, in the
+    environment `release`, and nobody else can answer. It runs from `main` only,
+    refuses a version that is published already before the owner is asked,
+    pushes a candidate, scans that, gives the same digest the version's tag,
+    signs it, and tags the commit `<name>/vX.Y.Z`. Its build uses no cache.
   - `docker-bake.hcl` is new: one target per image, which both workflows build
-    from. A new image is added there, in `images.yml` and in the `tool` list of
-    `build-container.yml`.
+    from. A new image is added there, in `images.yml` and in the `image` list of
+    `release.yml`.
 - **Every image builds the latest release of its tools.** Raised:
   - `gomount v0.6.2`: gomount 0.6.2 (was 0.4.0), which reads ordinary archives
     too. The same gomount is baked into `signatures`, `plaso`, `gowindowlicker`
