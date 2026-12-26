@@ -1,6 +1,6 @@
 # The images this repository builds, one target each. BalrogsGate's container
 # gate builds and scans every target of the default group, and
-# build-container.yml publishes one of them by name. An image's version is
+# release.yml releases one of them by name. An image's version is
 # GODFIR_RELEASE in its Dockerfile and is not repeated here; images.yml is the
 # inventory the consumers read, with the release and digest of each.
 #

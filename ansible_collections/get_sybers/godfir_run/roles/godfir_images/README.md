@@ -29,7 +29,7 @@ ref and the contract machinery is unchanged; the default registry is
 `ghcr.io/get-sybers/godfir-toolz`. The `release:` is the one source of an
 image's tag, kept in step with its Dockerfile's `GODFIR_RELEASE`: releases move
 per image, never as one floating tag (standards §31). When the manifest records
-the image's `digest:` — the content digest the Build & Push workflow pushed for
+the image's `digest:` — the content digest the release workflow pushed for
 that release — the freshly pulled image is then **verified** against it: its
 `RepoDigests` must carry `{{ godfir_images_registry }}/<tool>@<digest>`, so a
 moved tag is caught and the content refused. A **present** image is held to the
