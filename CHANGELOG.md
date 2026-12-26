@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **The practices of the [OpenSSF](https://openssf.org/).** Its Scorecard runs every
+  week and shows what it finds under *Security, Code scanning*. `SECURITY.md` says by
+  when a report is answered, and GitHub's form for a private report is switched on.
 - **`byakugan v0.4.0`: the engine's release 0.4.0, which writes each value in one form.**
   A registry key starts with `HKLM` and no longer with `HKEY_LOCAL_MACHINE`, a value's
   type is `REG_SZ`, and hashes, DNS names and integrity levels are in small letters,
