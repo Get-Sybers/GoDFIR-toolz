@@ -17,11 +17,11 @@ ARG DFVFS_VERSION=20260924
 ARG DFWINREG_VERSION=20260411
 ARG DTFABRIC_VERSION=20260506
 ARG GO_IMAGE=golang:1.27-trixie
-ARG GOMOUNT_VERSION=0.6.0
+ARG GOMOUNT_VERSION=0.6.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.3.2
+ARG GODFIR_RELEASE=v0.3.3
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount), static (CGO off). log2timeline reads a UAC
