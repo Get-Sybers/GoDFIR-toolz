@@ -1,0 +1,22 @@
+---
+# The image clones the engine at a commit. The engine's Go module lies in go/
+# and is tagged with each release, on the same commit, so the proxy knows both.
+- name: "godfir-pins | byakugan: its latest release"
+  ansible.builtin.include_tasks: go_module.yml
+  vars:
+    godfir_pins_module: github.com/Get-Sybers/Byakugan/go
+    godfir_pins_file: byakugan/Dockerfile
+    godfir_pins_arg: TOOL_VERSION
+
+- name: "godfir-pins | byakugan: its image"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: byakugan/Dockerfile
+        arg: TOOL_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: byakugan/Dockerfile
+        arg: BYAKUGAN_REF
+        value: "{{ godfir_pins_answer.json.Origin.Hash }}"
+  when: godfir_pins_take

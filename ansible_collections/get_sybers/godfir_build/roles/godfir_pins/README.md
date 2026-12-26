@@ -20,7 +20,8 @@ token; the token needs no permission.
 | Tool | Pinned in | Latest release |
 | --- | --- | --- |
 | gomount, gowindowlicker, godaemonhunter | their own images; gomount also in `signatures`, `plaso`, `gowindowlicker`, `godaemonhunter` | the Go module proxy |
-| Anamnesis | `anamnesis` | the Go module proxy; the version it calls itself from its changelog |
+| Byakugan | `byakugan` | the Go module proxy, with the commit: the engine's module is tagged with each release |
+| Anamnesis | `anamnesis` | the Go module proxy, which leaves out the versions its `go.mod` retracts |
 | MemProcFS | `anamnesis` | GitHub, with the file's hash |
 | plaso | `plaso` | GitHub; its five sister libraries from PyPI, each the newest that was out when that plaso was |
 | Zeek | `zeek` | its package repository |
@@ -34,8 +35,6 @@ Not raised here:
 
 - **Suricata** is installed from Debian's backports, so every build takes the newest,
   and its rules for the release series of the one installed.
-- **byakugan** builds a commit of the engine, which has no release of its present
-  form. It gets a file in `tasks/tools/` once it has one.
 - **The `contract.yml` copies** of gomount, gowindowlicker and godaemonhunter: a new
   release may change its contract, and gowindowlicker's copy differs on purpose. The
   build of `signatures` stops when its copy says something else than the release's.
@@ -48,8 +47,9 @@ Not raised here:
   Get-Sybers' own tools are taken at once. So are Zeek and MemProcFS, whose
   publishers keep the newest file only: the one before it is gone.
 - **The highest version counts**, not the youngest, and no pre-release.
-- **An image's version** rises by a patch. `gomount`, `gowindowlicker` and
-  `godaemonhunter` take their tool's version instead where that is the higher.
+- **An image's version** rises by a patch. `gomount`, `gowindowlicker`,
+  `godaemonhunter`, `byakugan` and `anamnesis` take their tool's version instead
+  where that is the higher.
 - **A pin that is not found exactly once** stops the run.
 
 The variables are documented in `meta/argument_specs.yml`

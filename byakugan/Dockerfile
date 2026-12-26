@@ -13,15 +13,14 @@ ARG BASE=debian:trixie-slim
 ARG GO_BASE=golang:1.27-bookworm
 ARG BYAKUGAN_REPO=https://github.com/Get-Sybers/Byakugan
 # the ONE place the engine version is set; consumers build without a REF arg and
-# inherit it. Full commit SHA (immutable): the merge of Byakugan #171, on the
-# engine repo's SSOT branch, the restructure that replaces its main: the engine
-# is Go (byakugan #152) and its model is one schema (byakugan #158).
-ARG BYAKUGAN_REF=01faed00a5e0d9804b6f8a164a389eb40c7a5e61
-ARG TOOL_VERSION=0.6.1
+# inherit it: a release of the engine, by its version and the full commit SHA
+# (immutable) its tag names. The role godfir_pins raises both.
+ARG BYAKUGAN_REF=04fceb61f9a549d8c0e4a8942ee13a5d46f1d362
+ARG TOOL_VERSION=0.3.0
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.10
+ARG GODFIR_RELEASE=v0.3.0
 
 # Four static Go binaries, built the way the engine repo builds them (its
 # Makefile): the command, its stage binary, and the two readers it starts for a
@@ -53,8 +52,8 @@ ARG TOOL_VERSION
 # Runtime Python deps from apt (no pip): byakugan's requirements.txt / pyproject
 # [project] dependencies are pyyaml>=6 + jsonschema>=4.18, supplied here as
 # python3-yaml and python3-jsonschema (trixie ships 4.19.2 and pulls in
-# referencing/rpds/attr — jsonschema is the load sub-tool's row/wire schema
-# authority, imported lazily in elastic.loader.load._row_validators).
+# referencing/rpds/attr — with jsonschema the load sub-tool holds each row to
+# elastic/loader/car_rows.schema.json, elastic.loader.load._row_validator).
 # ca-certificates = TLS trust for the load sub-tool's push mode.
 RUN set -eux; \
     apt-get update; \
@@ -88,9 +87,8 @@ RUN set -eux; \
       -e harden_uid=${DFIR_UID} -e harden_gid=${DFIR_GID} \
       -e harden_tool=byakugan -e harden_static_binary=false -e harden_shell=false -e harden_python=true; \
     # import the runtime deps explicitly (jsonschema, yaml): elastic.loader.load
-    # imports jsonschema LAZILY (in _row_validators), so importing the package
-    # alone would not catch a missing runtime dep — it would only surface when
-    # the load sub-tool validates its first row, at runtime, in production. The
+    # and what it loads on first use would otherwise be missed only when the load
+    # sub-tool validates its first row, at runtime, in production. The
     # modules are the ones the command starts, and what they load on first use.
     PYTHONPATH=/opt/byakugan python3 -c 'import jsonschema, yaml, elastic.loader.load, elastic.loader.entries, elastic.loader.projection, elastic.loader.inverse_projection, SSOT.utils.stix_export.stix, SSOT.utils.stix_export.exchange.cli, SSOT.utils.stix_export.exchange.behaviour, SSOT.utils.stix_export.exchange.opencti, SSOT.utils.stix_export.exchange.cti.indicators, SSOT.utils.stix_export.exchange.cti.sightings'; \
     # every shell goes; python3 + python3-yaml + the baked engine tree stay

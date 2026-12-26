@@ -235,8 +235,8 @@ checkout.
   suitable userns. Exit 3 = the environment cannot provide unprivileged
   FUSE (an environment report says why — not a gomount bug); the unprivileged
   recipe is `docker run --rm --device /dev/fuse --security-opt
-  apparmor=unconfined --security-opt seccomp=unconfined
-  get-sybers/gomount:latest bash /test/mount-test.sh`.
+  apparmor=unconfined --security-opt seccomp=unconfined --entrypoint bash
+  get-sybers/gomount:latest /test/mount-test.sh`.
 - **`userspace-test.sh`** proves the pure-userspace path (`ls`/`cat`/`stat`/
   `stream` straight from the in-process parser): no mount, no FUSE, no
   separate process, no privilege — a parser bug is a Go panic, never host

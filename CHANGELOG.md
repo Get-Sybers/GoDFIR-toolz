@@ -2,9 +2,11 @@
 
 ## [Unreleased]
 
-- **`byakugan v0.2.10`: Elasticsearch takes the rows it refused.** The engine moves
-  to `01faed0` (its #171 merge), and the image is built for it (`TOOL_VERSION`
-  0.5.0 → 0.6.1). `v0.2.9` was never published.
+- **`byakugan v0.3.0`: the engine's release 0.3.0, and Elasticsearch takes the rows it
+  refused.** The image builds a release of the engine now, and carries its number:
+  `byakugan --version` and the summary lines say 0.3.0. They had a number of the
+  image's own before, 0.5.0 in the published `v0.2.6`. `v0.2.9` and `v0.2.10` were
+  never published.
   - **The published `v0.2.6` loses rows on the way to Elasticsearch**: every
     Windows logon (4624 and 4625), Zeek DNS queries, the processes of a memory
     image that have a SID, and its UDP sockets. The loader wrote to a name that
@@ -25,7 +27,7 @@
     copies of `contract.yml` say so. No variable, default, mount or exit code
     changes.
 - **CI is a caller of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate),
-  pinned to `v0.5.0`, which fails a pin that falls behind its latest release.**
+  pinned to `v0.6.0`, which fails a pin that falls behind its latest release.**
   - `ci.yml` is new. On every pull request it lints the whole tree, checks the
     documentation, and holds a changed Dockerfile to a raised
     `GODFIR_RELEASE` (what `version-gate.yml` did, now deleted). Unless only
@@ -42,24 +44,29 @@
     from. A new image is added there, in `images.yml` and in the `tool` list of
     `build-container.yml`.
 - **Every image builds the latest release of its tools.** Raised:
-  - `gomount v0.6.1`: gomount 0.6.1 (was 0.4.0), which reads ordinary archives
+  - `gomount v0.6.2`: gomount 0.6.2 (was 0.4.0), which reads ordinary archives
     too. The same gomount is baked into `signatures`, `plaso`, `gowindowlicker`
     and `godaemonhunter`. The scan refused 0.5.0 for a flaw in a library
     (CVE-2026-56851), which later ones fix.
-  - `godaemonhunter v0.4.3`: godaemonhunter 0.4.3 (was 0.4.1).
-  - `gowindowlicker v0.3.4`: gowindowlicker 0.3.3 (was 0.3.1), with SQLite 1.64.0
+    `gomount mount` works in the image, as its unprivileged user: `ntfs-3g` had given
+    the mount up there. The image's own mount test runs again, too: it wrote to
+    `/work`, which the image does not have, and the README's command started gomount
+    instead of it.
+  - `godaemonhunter v0.4.4`: godaemonhunter 0.4.3 (was 0.4.1).
+  - `gowindowlicker v0.3.5`: gowindowlicker 0.3.3 (was 0.3.1), with SQLite 1.64.0
     and Go 1.27.5.
-  - `plaso v0.3.3`: gomount alone. plaso itself was current (20261027).
-  - `anamnesis v0.2.3`: MemProcFS 5.19.7 (was 5.18.11). Anamnesis v1.1.2 was
-    current.
-  - `signatures v0.5.1`: YARA 4.6.0, built from its release tag (was Debian's
+  - `plaso v0.3.4`: gomount alone. plaso itself was current (20261027).
+  - `anamnesis v0.5.0`: Anamnesis 0.5.0 and MemProcFS 5.19.7 (was 5.18.11). The engine
+    went back to 0.x and is newer than the v1.1.2 before it, which called itself 2.0.0.
+    Tag, engine and image have one number now. `user` is `SYSTEM`, `LOCAL SERVICE` or
+    `NETWORK SERVICE` for the service accounts, the names Byakugan gives them.
+  - `signatures v0.5.2`: YARA 4.6.0, built from its release tag (was Debian's
     4.5.2); Suricata 8.0.9 from Debian's backports (was 7.0.10), with ET Open's
     rules for the 8.0 series; Hayabusa 4.6.0 (was 4.1.0); Zircolite 4.12.0 (was
     4.10.2), with the SigmaHQ revision its own rulesets come from; DetectRaptor of
     20 December.
 
-  `zeek` (9.0.2) was current. `byakugan` builds a commit of the engine that is
-  newer than the engine's last release.
+  `zeek` (9.0.2) was current.
 - **The images stay on the latest releases.** The new role
   `get_sybers.godfir_build.godfir_pins` finds the latest release of every tool,
   writes the pins and raises the version of each image that changed. The weekly
@@ -71,7 +78,7 @@
   file or registry auditing unless it is asked for them, so the lane asks
   (`--enable-sacl-rules`) and loses no detection. gomount's exit 2, some files of
   an image could not be read, is a warning now and keeps the hits, as goyara's is.
-- **`signatures v0.5.1`: its scanner comes from the releases of
+- **`signatures v0.5.2`: its scanner comes from the releases of
   [DeezzDetections](https://github.com/Get-Sybers/DeezzDetections).** That repository took
   this code over on 22 December, and the image was still built from the copy here.
   It installs `signatures-entry` 0.6.1 and goyara 0.1.2 from the published modules
