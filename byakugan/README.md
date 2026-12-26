@@ -246,6 +246,11 @@ once and exits — never a daemon.
   Elasticsearch guesses the type of every field, so a stream that was made
   without them counts as `failed`, and its error says what to do.
 
+**After `v0.4.0`, build each case again before you load it.** The engine writes a
+value in one form whatever its source wrote, `HKLM` for `HKEY_LOCAL_MACHINE` or a
+DNS name in small letters, so a store with older rows would say one thing in two
+ways. Then load it as below.
+
 **After an upgrade that raises the contract's version** (`contract.version` in
 `manifest.json`; it is 4 since `v0.2.10`), load each case again from its tree.
 Elasticsearch applies a template when it makes a stream, so a case that is loaded
