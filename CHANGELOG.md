@@ -11,6 +11,8 @@
   - A STIX bundle follows version 9 of its contract, and some of its objects get another
     id ([what changed](https://github.com/Get-Sybers/Byakugan/blob/v0.4.0/SSOT/model/stix/changelog/v9.md)).
   - No sub-tool, variable, default, mount or exit code changes.
+  - It is published. Both `images.yml` copies name it with its digest
+    (`get_sybers.godfir_run` 0.2.12): `byakugan:v0.4.0` → `sha256:b724d27bbbf7f4cdd3c583d56bb59c9bdddc614be6f853427845882d90dfced7`
 - **`byakugan v0.3.0`: the engine's release 0.3.0, and Elasticsearch takes the rows it
   refused.** The image builds a release of the engine now, and carries its number:
   `byakugan --version` and the summary lines say 0.3.0. They had a number of the
