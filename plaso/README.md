@@ -89,7 +89,8 @@ Sub-tool specific — `log2timeline`: `PLASO_LOG2TIMELINE_INPUT_DIR`,
 ## Output
 
 `<item>` is the input path relative to the sub-tool's `INPUT_DIR` with path
-separators and whitespace folded to `_`. Each sub-tool writes its index
+separators and whitespace folded to `_`; where that gives two inputs one name,
+each has a hash of its path behind it. Each sub-tool writes its index
 (`<subtool>.jsonl`) last; an item whose index exists is skipped on the next
 run unless `FORCE` is set.
 

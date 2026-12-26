@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Get-Sybers/gopinfo/framework"
 )
 
 // fakeZeek writes a stand-in zeek script that records its argv and drops two
@@ -42,7 +44,7 @@ func TestIsCaptureByExtensionAndMagic(t *testing.T) {
 }
 
 func TestZeekArgs(t *testing.T) {
-	cfg := &batchConfig{Format: "json", getenv: func(k string) string {
+	cfg := &framework.Config{Format: "json", Getenv: func(k string) string {
 		if k == "ZEEK_SCRIPTS" {
 			return "local Log::default_rotation_interval=0sec"
 		}
@@ -59,12 +61,12 @@ func TestZeekArgs(t *testing.T) {
 	}
 }
 
-func TestBatchProcessJSONRenamesAndIndexes(t *testing.T) {
+func TestProcessJSONRenamesAndIndexes(t *testing.T) {
 	zeekBinary = fakeZeek(t)
 	itemDir := t.TempDir()
-	cfg := &batchConfig{Tool: "zeek", Prefix: "ZEEK", Format: "json", getenv: func(string) string { return "" }}
+	cfg := &framework.Config{Tool: "zeek", Prefix: "ZEEK", Format: "json", Getenv: func(string) string { return "" }}
 	var idx bytes.Buffer
-	n, err := batchProcess(cfg, "/input/one.pcap", itemDir, &idx)
+	n, err := process(cfg, "/input/one.pcap", itemDir, &idx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,11 +98,11 @@ func TestBatchProcessJSONRenamesAndIndexes(t *testing.T) {
 	}
 }
 
-func TestBatchProcessTSVKeepsLogs(t *testing.T) {
+func TestProcessTSVKeepsLogs(t *testing.T) {
 	zeekBinary = fakeZeek(t)
 	itemDir := t.TempDir()
-	cfg := &batchConfig{Tool: "zeek", Prefix: "ZEEK", Format: "tsv", getenv: func(string) string { return "" }}
-	if _, err := batchProcess(cfg, "/input/one.pcap", itemDir, &bytes.Buffer{}); err != nil {
+	cfg := &framework.Config{Tool: "zeek", Prefix: "ZEEK", Format: "tsv", Getenv: func(string) string { return "" }}
+	if _, err := process(cfg, "/input/one.pcap", itemDir, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(itemDir, "conn.log")); err != nil {
@@ -108,12 +110,60 @@ func TestBatchProcessTSVKeepsLogs(t *testing.T) {
 	}
 }
 
-func TestBatchProcessZeekFailure(t *testing.T) {
+func TestProcessZeekFailure(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "zeek")
 	os.WriteFile(p, []byte("#!/bin/sh\nexit 3\n"), 0o755)
 	zeekBinary = p
-	cfg := &batchConfig{Tool: "zeek", Prefix: "ZEEK", Format: "json", getenv: func(string) string { return "" }}
-	if _, err := batchProcess(cfg, "/input/bad.pcap", t.TempDir(), &bytes.Buffer{}); err == nil {
+	cfg := &framework.Config{Tool: "zeek", Prefix: "ZEEK", Format: "json", Getenv: func(string) string { return "" }}
+	if _, err := process(cfg, "/input/bad.pcap", t.TempDir(), &bytes.Buffer{}); err == nil {
 		t.Error("a failing zeek must fail the item")
+	}
+}
+
+// TestEveryCaptureIsRead runs the whole batch over captures whose names meet once
+// they are folder names. Each has to get a folder of its own: in a shared one the
+// second would count as done, and nobody would look at its traffic.
+func TestEveryCaptureIsRead(t *testing.T) {
+	zeekBinary = fakeZeek(t)
+	in, out := t.TempDir(), t.TempDir()
+	names := []string{"a b.pcap", "a_b.pcap", "a_b.pcapng", "alone.pcap", ".pcap"}
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(in, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := map[string]string{"ZEEK_INPUT_DIR": in, "ZEEK_OUT_DIR": out, "ZEEK_WORK_DIR": t.TempDir()}
+	var buf bytes.Buffer
+	code := framework.Run(zeekTool, framework.Options{Version: "test"}, func(k string) string { return env[k] }, &buf)
+	var sum framework.Summary
+	if err := json.Unmarshal(buf.Bytes(), &sum); err != nil || code != 0 {
+		t.Fatalf("code %d, %v: %s", code, err, buf.String())
+	}
+	if sum.Processed != len(names) || sum.Skipped != 0 {
+		t.Errorf("processed %d and skipped %d of %d captures: %s", sum.Processed, sum.Skipped, len(names), buf.String())
+	}
+	read := map[string]bool{}
+	for _, dir := range sum.Outputs {
+		argv, err := os.ReadFile(filepath.Join(dir, "argv.txt"))
+		if err != nil || filepath.Dir(dir) != out {
+			t.Errorf("%s is no folder of its own below the output root: %v", dir, err)
+		}
+		for _, name := range names {
+			if strings.Contains(string(argv), "-r\n"+filepath.Join(in, name)+"\n") {
+				read[name] = true
+			}
+		}
+	}
+	if len(read) != len(names) {
+		t.Errorf("zeek was given %v", read)
+	}
+	if _, err := os.Stat(filepath.Join(out, "alone", "zeek.jsonl")); err != nil {
+		t.Errorf("a capture whose name is its own keeps its folder: %v", err)
+	}
+}
+
+func TestContractEmbedded(t *testing.T) {
+	if !strings.Contains(contractYML, "zeek") {
+		t.Error("contract.yml is not embedded")
 	}
 }

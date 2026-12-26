@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+- **Read every disk image and every memory image again.** Every image that has gomount gave
+  empty or wrong content for files that Windows compresses, and did not say so: event logs,
+  registry snapshots, crash dumps, and programs packed by CompactOS or by `compact.exe /exe`.
+  On a public sample disk 107 of 141 event logs were empty.
+  - `gomount v0.7.1`: gomount 0.7.1 (was 0.6.2), which reads those files whole, lists a file
+    under each of its names, and tells when an artefact is there and cannot be read. The same
+    gomount is baked into `godaemonhunter`, `gowindowlicker`, `plaso v0.3.5` and
+    `signatures v0.5.3`.
+  - `gowindowlicker v0.4.1`: gowindowlicker 0.4.1 (was 0.3.3). Jump lists of Windows 10, the
+    names in shellbags, alternate data streams, events with an empty value and columns of
+    `ntds.dit` were wrong or missing.
+  - `godaemonhunter v0.5.0`: godaemonhunter 0.5.0 (was 0.4.3). Commands of the audit log,
+    accounts and sudoers rules in unusual forms and the logins of 64-bit ARM hosts were missing.
+  - Both hunters read the rest of an image of which something cannot be read, and end as
+    `partial` (exit 3). One such file used to cost the whole image.
+  - `signatures v0.5.3`: also the signatures engine 0.6.2 (was 0.6.1), in which two inputs
+    whose names become one are both scanned, and goyara 0.1.3 (was 0.1.2).
+  - `anamnesis v0.6.1`: Anamnesis 0.6.1 (was 0.5.0). The host name, the TCP states and the
+    user of a registry row were missing or wrong for every image, and one crafted image could
+    end, stall or fill a run.
+  - `byakugan v0.4.2`: the engine 0.4.2 (was 0.4.0). A record of an unusual shape costs itself
+    and no longer the build of its whole source.
+- **`zeek v0.2.4`, `plaso v0.3.5`: no input hides behind the name of another.** `a b.pcap` and
+  `a_b.pcap`, or two disk images named that way, had one output folder, so the second counted
+  as done and nobody looked at it. Each of them has a hash of its path behind its name now, as
+  in the other tools. An input whose name is its own keeps its folder. `zeek` runs on
+  gopinfo's `framework` in the place of a copy of it.
+- **CI runs the contract test of every image it builds**, with BalrogsGate v0.8.0 (was
+  v0.7.0). Nothing ran them before. Those of `byakugan`, `plaso` and `zeek` failed for a user
+  who is not root, on files of the container's user that they could not delete at the end.
 - **The practices of the [OpenSSF](https://openssf.org/).** Its Scorecard runs every
   week and shows what it finds under *Security, Code scanning*. `SECURITY.md` says by
   when a report is answered, and GitHub's form for a private report is switched on.

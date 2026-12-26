@@ -11,8 +11,7 @@
 # requires and passes on `image-version`.
 #
 # What no job here runs yet: conform.sh and cve-scan.sh, the Go modules' own
-# tests, ansible-lint and the Molecule scenarios of the collections, and the
-# contract tests of the images.
+# tests, ansible-lint and the Molecule scenarios of the collections.
 # Raise the BalrogsGate tag in every `uses:` line together, in
 # release.yml too.
 name: CI
@@ -45,7 +44,7 @@ concurrency:
 
 jobs:
   changes:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@v0.7.0
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@v0.8.0
     permissions:
       contents: read
     with:
@@ -78,7 +77,7 @@ jobs:
         scripts/*
 
   lint:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@v0.7.0
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@v0.8.0
     permissions:
       contents: read
     with:
@@ -88,7 +87,7 @@ jobs:
         .github/pull_request_template.md .github/pinact.yaml .github/zizmor.yml
 
   docs:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@v0.7.0
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@v0.8.0
     permissions:
       contents: read
 
@@ -97,7 +96,7 @@ jobs:
   # our contract is major, a new capability in our code minor, everything else,
   # raises of a dependency included, patch).
   image-version:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@v0.7.0
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-image-version.yml@v0.8.0
     permissions:
       contents: read
     with:
@@ -110,12 +109,14 @@ jobs:
       - docs
     # Runs unless the plan said in so many words that it is not needed.
     if: needs.changes.outputs.run != 'false'
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@v0.7.0
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-container.yml@v0.8.0
     permissions:
       contents: read
     with:
       bake-target: default
       version-arg: GODFIR_RELEASE
+      # The contract test of each image, on the image just built.
+      test-script: "{image}/test/contract_test.sh"
 
   verdict:
     if: ${{ always() }}
@@ -125,7 +126,7 @@ jobs:
       - docs
       - image-version
       - image
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@v0.7.0
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@v0.8.0
     permissions:
       contents: none
     with:
