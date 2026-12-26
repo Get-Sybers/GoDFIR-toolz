@@ -84,10 +84,15 @@ The sweep (bare or `lick`) writes one structured tree under
 `GOWINDOWLICKER_OUT_DIR`:
 
 ```text
-<OUT_DIR>/<subtool>/<item>/<subtool>.<jsonl|csv>   per parser, one folder per discovered artefact
+<OUT_DIR>/<subtool>/<asset-id>.jsonl   per parser, all of its records for one asset
 ```
 
-and prints **one** aggregate JSON summary line with every sub-tool's own
+`<asset-id>` is the serial number of the image's disk, else the GUID of its volume, its
+hash or its name; two images whose names become one have a hash of their path behind it.
+The source of a record is its `Origin.Path`. CSV files (`<SUBTOOL>_FORMAT=csv`) keep a
+folder for each artefact, those of an image in a folder with its name.
+
+It prints **one** aggregate JSON summary line with every sub-tool's own
 summary embedded under `subtools` (plus the roll-up counters, `status`,
 `exit`). A single-parser sub-run prints that parser's ordinary summary line
 and writes as its own README declares.

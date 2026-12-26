@@ -15,12 +15,12 @@ ARG BYAKUGAN_REPO=https://github.com/Get-Sybers/Byakugan
 # the ONE place the engine version is set; consumers build without a REF arg and
 # inherit it: a release of the engine, by its version and the full commit SHA
 # (immutable) its tag names. The role godfir_pins raises both.
-ARG BYAKUGAN_REF=47f1291e1acd29b2812e5d124de1cedd7d17049f
-ARG TOOL_VERSION=0.4.0
+ARG BYAKUGAN_REF=d50c32bf87192cbbd77e8bbc51550b42ed986a21
+ARG TOOL_VERSION=0.4.2
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.4.0
+ARG GODFIR_RELEASE=v0.4.2
 
 # Four static Go binaries, built the way the engine repo builds them (its
 # Makefile): the command, its stage binary, and the two readers it starts for a

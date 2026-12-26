@@ -7,11 +7,11 @@
 
 ARG GO_IMAGE=golang:1.27-trixie
 ARG RUNTIME_IMAGE=debian:trixie-slim
-ARG TOOL_VERSION=0.6.2
+ARG TOOL_VERSION=0.7.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.6.2
+ARG GODFIR_RELEASE=v0.7.1
 
 # gomount is imported from its published module at build time
 # (github.com/Get-Sybers/gomount) — no Go source lives in this repo.

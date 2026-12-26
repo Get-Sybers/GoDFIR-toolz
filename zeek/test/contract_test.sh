@@ -16,7 +16,7 @@ have_python || {
 }
 
 scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
+trap 'rm -rf "$scratch" 2>/dev/null || true' EXIT
 # The fixtures are copied so the container's uid 2000 can read them whatever
 # the checkout's permissions are; the output root is world-writable for the
 # same reason.

@@ -6,6 +6,7 @@ idempotency, FORCE, the config-error and partial exits are all exercised.
 
     python3 plaso/test/entry_test.py
 """
+import hashlib
 import io
 import json
 import os
@@ -324,6 +325,29 @@ class EntryTest(unittest.TestCase):
     def test_item_name(self):
         self.assertEqual(entry.item_name("/in", "/in/a/b c/$MFT"), "a_b_c_$MFT")
         self.assertEqual(entry.item_name("/in", "/elsewhere/x"), "x")
+
+    def test_no_two_items_share_a_folder(self):
+        # the names the Go tools give (gopinfo's toolkit.FoldNames, DeezzDetections)
+        items = ["/in/a b.dd", "/in/a_b.dd", "/in/alone.dd"]
+        names = entry.item_names("/in", items, entry.item_name)
+        self.assertEqual(names["/in/alone.dd"], "alone.dd")
+        for item in items[:2]:
+            digest = hashlib.sha256(item[len("/in"):].encode()).hexdigest()[:32]
+            self.assertEqual(names[item], f"a_b.dd-{digest}")
+        # an item that is called what another one becomes, and names too long to carry the hash
+        taken = "/in/" + names[items[0]]
+        for more in ([*items, taken], ["/in/" + "é" * 120 + " x", "/in/" + "é" * 120 + "_x"]):
+            names = entry.item_names("/in", more, entry.item_name)
+            self.assertEqual(len(set(names.values())), len(more), names)
+        self.assertTrue(all(len(n.encode()) <= entry.MAX_NAME for n in names.values()), names)
+
+    def test_every_image_is_read(self):
+        for name in ("a b.dd", "a_b.dd"):
+            with open(os.path.join(self.inp, name), "wb") as fh:
+                fh.write(b"disk")
+        code, s = self.run_batch("log2timeline")
+        self.assertEqual((code, s["processed"], s["skipped"]), (0, 2, 0), s)
+        self.assertEqual(len(set(s["outputs"])), 2, s)
 
     def test_psort_item_name(self):
         # the extension goes; a same-named folder (log2timeline's own layout) collapses to the folder

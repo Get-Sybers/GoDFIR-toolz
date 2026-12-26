@@ -30,6 +30,8 @@ progress; stdout carries the summary line only.
 """
 from __future__ import annotations
 
+import collections
+import hashlib
 import json
 import os
 import re
@@ -44,6 +46,8 @@ VERSION_FILE = "/etc/dxdfir-plaso-version"
 SUBTOOLS = ("log2timeline", "psort", "image_export")
 PASSTHROUGH = {"log2timeline", "psort", "image_export", "pinfo", "psteal",
                "log2timeline.py", "psort.py", "image_export.py", "pinfo.py", "psteal.py", "python3"}
+# the most bytes that the name of an output folder has, as in the Go tools
+MAX_NAME = 200
 IMAGE_EXTS = {".e01", ".ex01", ".raw", ".dd", ".img", ".vmdk", ".vhd", ".vhdx", ".qcow2", ".aff4", ".001", ".bin"}
 # the containers a UAC collection comes in (UAC's --output-format tar|zip: a
 # gzip'd or plain tar, or a zip). A name makes a CANDIDATE; gomount identify
@@ -134,14 +138,27 @@ def ensure_writable(path: str, what: str) -> None:
         raise ConfigError(f"{what} {path}: not writable: {e}") from e
 
 
+def suffixed(name: str, suffix: str) -> str:
+    """name with "-" and suffix behind it, cut before a character so that both
+    fit in MAX_NAME bytes."""
+    return f"{os.fsencode(name)[: MAX_NAME - 1 - len(suffix)].decode('utf-8', 'ignore')}-{suffix}"
+
+
 def item_name(root: str, item: str) -> str:
     """The per-item output folder: the path relative to the input root with
-    separators and whitespace folded to '_' (batch.go's batchItemName)."""
+    separators and whitespace folded to '_', and a hash behind it when it is
+    too long for a folder (gopinfo's toolkit.FoldName). Two items can fold to
+    one name: item_names names all items of a run."""
     rel = os.path.relpath(item, root)
     if rel in (".", "") or rel.startswith(".."):
         rel = os.path.basename(item)
-    name = "".join("_" if c in "/\\:" or c.isspace() else c for c in rel)
-    return name or "item"
+    name = "".join("_" if c in "/\\:" or c.isspace() else c for c in rel) or "item"
+    if len(os.fsencode(name)) > MAX_NAME:
+        fnv = 0x811C9DC5  # FNV-1a, 32 bits
+        for byte in os.fsencode(name):
+            fnv = (fnv ^ byte) * 0x01000193 & 0xFFFFFFFF
+        name = suffixed(name, f"{fnv:08x}")
+    return name
 
 
 def psort_item_name(root: str, item: str) -> str:
@@ -163,6 +180,21 @@ def psort_item_name(root: str, item: str) -> str:
     else:
         parts[-1] = base
     return item_name(root, os.path.join(root, *parts))
+
+
+def item_names(root: str, items: list[str], name_of) -> dict[str, str]:
+    """Every item's output folder: name_of, and a hash of the item's path behind
+    it where another item has the same one. In a shared folder the second item
+    would count as done, and nobody would look at it. The rule and the hash are
+    those of the Go tools (gopinfo's toolkit.SeparateNames)."""
+    names = {item: name_of(root, item) for item in items}
+    while True:  # until none meet: an item can be called what another becomes
+        owners = collections.Counter(names.values())
+        shared = [item for item in items if owners[names[item]] > 1]
+        if not shared:
+            return names
+        for item in shared:
+            names[item] = suffixed(names[item], hashlib.sha256(os.fsencode(item.removeprefix(root))).hexdigest()[:32])
 
 
 def is_image(path: str) -> bool:
@@ -460,9 +492,9 @@ def batch(subtool: str, env, stdout) -> int:
         return finish("nothing", 1)
 
     failures = []
-    name_of = psort_item_name if subtool == "psort" else item_name
+    names = item_names(cfg.input_dir, items, psort_item_name if subtool == "psort" else item_name)
     for item in items:
-        item_dir = os.path.join(cfg.out_dir, name_of(cfg.input_dir, item))
+        item_dir = os.path.join(cfg.out_dir, names[item])
         marker = os.path.join(item_dir, f"{subtool}.jsonl")
         if not cfg.force and os.path.isfile(marker):
             summary["skipped"] += 1

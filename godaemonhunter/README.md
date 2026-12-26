@@ -150,7 +150,7 @@ The layered run (bare or stream-scoped) writes one structured tree under
 
 ```text
 <OUT_DIR>/knowledge/<item>/{gohost,gousers,gonetwork,gomachost,gomacusers}.jsonl   Layer 1 = the store
-<OUT_DIR>/<subtool>/<item>/<subtool>.jsonl                    per selected daemon parser, enriched
+<OUT_DIR>/<subtool>/<asset-id>.jsonl                          Layer 2 = the records, one file per parser and asset
 ```
 
 and prints **one** aggregate JSON summary line with the stream words it

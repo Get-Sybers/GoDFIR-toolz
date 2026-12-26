@@ -18,6 +18,7 @@
 package main
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,21 +29,37 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+
+	"github.com/Get-Sybers/gopinfo/framework"
 )
+
+// contractYML is the checked-in contract, embedded so `--print-contract` makes
+// the interface discoverable from the binary alone.
+//
+//go:embed contract.yml
+var contractYML string
+
+// version is the per-image version. The Dockerfile stamps it with
+// `-ldflags "-X main.version=${TOOL_VERSION}"` so the binary and the
+// org.opencontainers.image.version label carry the same value.
+var version = "0.0.0-dev"
 
 // zeekBinary is the zeek executable the runner drives; a test points it at a
 // stand-in.
 var zeekBinary = "/opt/zeek/bin/zeek"
 
 // zeekTool binds the shared batch runtime to zeek.
-var zeekTool = batchTool{
-	name:     "zeek",
-	formats:  []string{"json", "tsv"},
-	discover: batchDiscover,
-	process:  batchProcess,
+var zeekTool = framework.Tool{
+	Name:     "zeek",
+	Formats:  []string{"json", "tsv"},
+	Discover: discover,
+	Process:  process,
+	FoldExts: captureExts,
 }
 
-// captureExts are the capture file extensions recognised by name.
+// captureExts are the capture file extensions recognised by name. A capture's
+// folder is named without its extension: the CAR engine names its source after
+// the folder, and the extension says nothing about the evidence.
 var captureExts = map[string]bool{".pcap": true, ".pcapng": true, ".cap": true}
 
 // captureMagics are the pcap (both byte orders, microsecond and nanosecond)
@@ -75,16 +92,16 @@ func isCapture(p string) bool {
 	return captureExts[strings.ToLower(filepath.Ext(p))] || looksLikeCapture(p)
 }
 
-// batchDiscover walks the input tree and keeps every capture. Unreadable
+// discover walks the input tree and keeps every capture. Unreadable
 // subtrees are noted and skipped; an unreadable root is an error.
-func batchDiscover(cfg *batchConfig) ([]string, error) {
+func discover(cfg *framework.Config) ([]string, error) {
 	var items []string
 	err := filepath.WalkDir(cfg.InputDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == cfg.InputDir {
 				return err
 			}
-			cfg.logf(logWarn, "skipping unreadable %s: %v", p, err)
+			cfg.Logf(framework.LogWarn, "skipping unreadable %s: %v", p, err)
 			if d != nil && d.IsDir() {
 				return fs.SkipDir
 			}
@@ -102,12 +119,12 @@ func batchDiscover(cfg *batchConfig) ([]string, error) {
 // zeekArgs is the zeek argv for one capture: checksums ignored (captures are
 // routinely offloaded), JSON logging when asked for, then the operator's extra
 // scripts and option assignments from ZEEK_SCRIPTS.
-func zeekArgs(cfg *batchConfig, item string) []string {
+func zeekArgs(cfg *framework.Config, item string) []string {
 	args := []string{"-C", "-r", item}
 	if cfg.Format == "json" {
 		args = append(args, "LogAscii::use_json=T", "LogAscii::json_timestamps=JSON::TS_ISO8601")
 	}
-	return append(args, strings.Fields(cfg.env("SCRIPTS", ""))...)
+	return append(args, strings.Fields(cfg.Env("SCRIPTS", ""))...)
 }
 
 // logIndexEntry is one line of zeek.jsonl: a produced log and its record count.
@@ -132,10 +149,10 @@ func countRecords(path string) (int, error) {
 	return n, nil
 }
 
-// batchProcess runs zeek over one capture inside itemDir, renames the logs to
+// process runs zeek over one capture inside itemDir, renames the logs to
 // *.json in JSON mode, and writes the log index to w. Logs from an earlier run
 // are removed first so a forced rerun never mixes old and new output.
-func batchProcess(cfg *batchConfig, item, itemDir string, w io.Writer) (int, error) {
+func process(cfg *framework.Config, item, itemDir string, w io.Writer) (int, error) {
 	for _, pattern := range []string{"*.log", "*.json"} {
 		old, _ := filepath.Glob(filepath.Join(itemDir, pattern))
 		for _, p := range old {
@@ -177,7 +194,7 @@ func batchProcess(cfg *batchConfig, item, itemDir string, w io.Writer) (int, err
 }
 
 func main() {
-	runFrameworkEntry(zeekTool)
+	framework.Entry(zeekTool, framework.Options{Version: version, Contract: contractYML})
 	// Any argument is zeek's own: hand the argv to the binary unchanged.
 	argv := append([]string{"zeek"}, os.Args[1:]...)
 	if err := syscall.Exec(zeekBinary, argv, os.Environ()); err != nil {

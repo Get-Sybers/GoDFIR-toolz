@@ -14,7 +14,7 @@ command -v python3 >/dev/null 2>&1 || {
 }
 
 scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
+trap 'rm -rf "$scratch" 2>/dev/null || true' EXIT
 input="$scratch/input"
 l2t="$scratch/l2t"
 psort="$scratch/psort"
