@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- **`byakugan v0.4.0`: the engine's release 0.4.0, which writes each value in one form.**
+  A registry key starts with `HKLM` and no longer with `HKEY_LOCAL_MACHINE`, a value's
+  type is `REG_SZ`, and hashes, DNS names and integrity levels are in small letters,
+  whatever the source wrote. So an indicator from a feed finds the row it is about.
+  - **Build each case again, and load it again.** No id of a row changes. Who comes from
+    `v0.2.6` has to do that anyway.
+  - A STIX bundle follows version 9 of its contract, and some of its objects get another
+    id ([what changed](https://github.com/Get-Sybers/Byakugan/blob/v0.4.0/SSOT/model/stix/changelog/v9.md)).
+  - No sub-tool, variable, default, mount or exit code changes.
 - **`byakugan v0.3.0`: the engine's release 0.3.0, and Elasticsearch takes the rows it
   refused.** The image builds a release of the engine now, and carries its number:
   `byakugan --version` and the summary lines say 0.3.0. They had a number of the
