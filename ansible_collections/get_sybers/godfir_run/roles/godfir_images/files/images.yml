@@ -14,8 +14,8 @@ images:
       - hayabusa
       - zircolite
   - name: byakugan
-    release: v0.3.0
-    digest: sha256:4d7e158987f48dad07ae78da56dafea1a7352a5234ee24fbe6382ae6109bbdba
+    release: v0.4.0
+    digest: sha256:b724d27bbbf7f4cdd3c583d56bb59c9bdddc614be6f853427845882d90dfced7
     engine_ref: BYAKUGAN_REF
     env_args:
       - BYAKUGAN_REF
