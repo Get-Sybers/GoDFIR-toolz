@@ -190,12 +190,12 @@ is a submodule of another repository. The inventory lives in `images.yml`
 and the build logic in the role; the script prepares the host, then
 forwards names and the optional stamp overrides.
 
-A bare clone needs nothing installed beforehand but `python3` (≥ 3.11,
-with the `venv` module) and the docker CLI. Every pin the script needs is
+A bare clone needs nothing installed beforehand but `python3` (≥ 3.12,
+with the `venv` module), `git` and the docker CLI. Every pin the script needs is
 written in the script itself — it creates no file a consumer's tooling
 could pick up. On first run it installs the pinned controller layer
 (ansible-core + the docker SDK `community.docker`'s modules import) into
-`<repo>/.venv` and the pinned `community.docker` collection into
+`<repo>/.venv` and the pinned `community.docker` collection, from GitHub, into
 `<repo>/.ansible/collections`, put on `ANSIBLE_COLLECTIONS_PATH` for the
 run — per checkout, as the invoking user, never touching the system or
 `ansible.cfg`; both trees are gitignored and excluded from the collection
