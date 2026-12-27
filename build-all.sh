@@ -19,12 +19,13 @@
 #                                 the docker SDK community.docker's modules
 #                                 import), created by the invoking user,
 #                                 reinstalled only when the pins below change;
-#   - <repo>/.ansible/collections the pinned community.docker collection,
-#                                 installed only when it does not already
-#                                 resolve, put on ANSIBLE_COLLECTIONS_PATH for
-#                                 the run (never written to ansible.cfg).
+#   - <repo>/.ansible/collections the pinned community.docker collection from
+#                                 GitHub, installed only when it does not
+#                                 already resolve, put on
+#                                 ANSIBLE_COLLECTIONS_PATH for the run (never
+#                                 written to ansible.cfg).
 # It then preflights what it cannot install — python3 >= 3.12 with the venv
-# module, the docker CLI, a daemon this user may talk to, BuildKit — and
+# module, git, the docker CLI, a daemon this user may talk to, BuildKit — and
 # names the fix on every failure. A host provisioned once builds offline.
 #
 # Usage:
@@ -210,10 +211,13 @@ for paths in json.load(sys.stdin).values():
 }
 _cd_ver="$(collection_version "$COLLECTION_NAME")"
 if [[ -z "$_cd_ver" ]]; then
+  command -v git >/dev/null 2>&1 \
+    || die "git is required: $COLLECTION_NAME comes from its GitHub repository." "Debian/Ubuntu: sudo apt-get install git"
   step "Installing $COLLECTION_NAME (pinned in requirements.yml) into $COLLECTIONS ..."
-  note "needs galaxy.ansible.com once; later runs are offline"
-  ansible-galaxy collection install -r "$REQUIREMENTS" -p "$COLLECTIONS" \
-    || die "installing the $COLLECTION_NAME collection failed (no route to galaxy.ansible.com?)" \
+  note "needs github.com once; later runs are offline"
+  # --offline: no Galaxy server is asked, and a collection the list lacks is named.
+  ansible-galaxy collection install --offline -r "$REQUIREMENTS" -p "$COLLECTIONS" \
+    || die "installing the $COLLECTION_NAME collection failed (no route to github.com?)" \
       "an offline host: install it once on a connected host and carry $COLLECTIONS across"
   _cd_ver="$(collection_version "$COLLECTION_NAME")"
   [[ -n "$_cd_ver" ]] \

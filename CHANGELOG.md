@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Ansible collections come from GitHub, and none from Ansible Galaxy.** Both `requirements.yml`
+  name the repository of `community.docker` in the version it had, and
+  `community.library_inventory_filtering_v1` 1.1.5, which it needs. `build-all.sh` installs them
+  with `--offline`: it needs `git` and a route to github.com once, and asks no Galaxy server.
 - **Read every disk image and every memory image again.** Every image that has gomount gave
   empty or wrong content for files that Windows compresses, and did not say so: event logs,
   registry snapshots, crash dumps, and programs packed by CompactOS or by `compact.exe /exe`.
