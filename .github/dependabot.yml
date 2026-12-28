@@ -1,8 +1,9 @@
 ---
 # Dependabot: grouped pull requests, and a seven-day cooldown after every
-# upstream release. Two pin sets live here: the BalrogsGate release tag in
-# .github/workflows/, raised in every `uses:` line together, and the Go
-# modules. What an image installs is pinned in its Dockerfile, where a raise
+# upstream release. Three pin sets live here: the BalrogsGate release tag in
+# .github/workflows/, raised in every `uses:` line together, the Go modules,
+# and the lists of Python packages that the builds run with. What an image
+# installs is pinned in its Dockerfile or the list beside it, where a raise
 # comes with a raise of GODFIR_RELEASE: the weekly Update pins workflow raises
 # those, so no ecosystem is set for them.
 # BalrogsGate and the modules of Get-Sybers are taken without the cooldown,
@@ -41,3 +42,17 @@ updates:
         update-types:
           - minor
           - patch
+
+  # Each list is compiled from the short one beside it, and both are raised.
+  - package-ecosystem: uv
+    directories:
+      - /hardening
+      - /scripts
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns:
+          - "*"

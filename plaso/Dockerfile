@@ -1,27 +1,20 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # get-sybers/plaso — Plaso at a pinned upstream git tag (libyal built from source)
 # behind the plaso-entry dispatcher, with gomount baked in to read UAC
 # collections. Shape B; declared deviations python=true, shell=true (sh/dash
 # for the console-script wrappers; bash removed).
 # Dispatch semantics, env blocks and run docs: README.md.
-ARG BASE=python:3.14-slim
-# an upstream release tag that exists (git ls-remote --tags
-# https://github.com/log2timeline/plaso): the build fetches exactly this ref
+ARG BASE=python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+# an upstream release, and the commit its tag names: the build fetches exactly
+# this commit. What it needs is locked in plaso/requirements.txt
 ARG PLASO_VERSION=20261027
-# plaso's sister libraries, each the newest that was out when this plaso was: a
-# younger one is made for the next plaso (dtfabric 20261220 refuses a definition
-# that 20261027 has twice). Raise them together with PLASO_VERSION
-ARG ACSTORE_VERSION=20260411
-ARG DFDATETIME_VERSION=20261027
-ARG DFVFS_VERSION=20260924
-ARG DFWINREG_VERSION=20260411
-ARG DTFABRIC_VERSION=20260506
-ARG GO_IMAGE=golang:1.27-trixie
+ARG PLASO_COMMIT=ee5a0ab4f7af07f61b0554ba8edc0700514efc5a
+ARG GO_IMAGE=golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
 ARG GOMOUNT_VERSION=0.7.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.3.5
+ARG GODFIR_RELEASE=v0.3.6
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount), static (CGO off). log2timeline reads a UAC
@@ -34,24 +27,24 @@ RUN go install -trimpath -ldflags="-s -w -X main.version=${GOMOUNT_VERSION}" \
       github.com/Get-Sybers/gomount@v${GOMOUNT_VERSION}
 
 FROM ${BASE} AS wheels
-ARG PLASO_VERSION
-ARG ACSTORE_VERSION
-ARG DFDATETIME_VERSION
-ARG DFVFS_VERSION
-ARG DFWINREG_VERSION
-ARG DTFABRIC_VERSION
+ARG PLASO_COMMIT
+COPY plaso/requirements.txt plaso/build.requirements.txt /src/
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends build-essential pkg-config \
         zlib1g-dev libssl-dev libfuse3-dev git; \
-    printf '%s\n' "acstore==${ACSTORE_VERSION}" "dfdatetime==${DFDATETIME_VERSION}" \
-      "dfvfs==${DFVFS_VERSION}" "dfwinreg==${DFWINREG_VERSION}" \
-      "dtfabric==${DTFABRIC_VERSION}" > /tmp/constraints.txt; \
-    # the upstream git tag, not PyPI: upstream tags (20261027) run ahead of
-    # the PyPI release train; the tag is the pin, the other dependencies still
-    # resolve from PyPI as wheels
-    pip wheel --no-cache-dir --wheel-dir /wheels --constraint /tmp/constraints.txt \
-      "plaso @ git+https://github.com/log2timeline/plaso@${PLASO_VERSION}"
+    # every package by its checksum, and what builds the ones that come as
+    # source (libyal) as well: a build of its own would fetch that unchecked
+    pip install --no-cache-dir --require-hashes -r /src/build.requirements.txt; \
+    pip wheel --no-cache-dir --no-build-isolation --require-hashes \
+      --wheel-dir /wheels -r /src/requirements.txt; \
+    # the upstream commit, not PyPI: upstream releases (20261027) run ahead of
+    # the PyPI release train
+    git init -q /src/plaso; \
+    git -C /src/plaso fetch -q --depth 1 https://github.com/log2timeline/plaso.git "${PLASO_COMMIT}"; \
+    git -C /src/plaso -c advice.detachedHead=false checkout -q FETCH_HEAD; \
+    test "$(git -C /src/plaso rev-parse HEAD)" = "${PLASO_COMMIT}"; \
+    pip wheel --no-cache-dir --no-build-isolation --no-deps --wheel-dir /wheels /src/plaso
 
 FROM ${BASE} AS hardened
 ARG DFIR_UID=2000
@@ -76,7 +69,7 @@ RUN set -eux; \
     # the hardening controller, pinned by hardening/requirements.txt, installed
     # into a throwaway dir removed below (never into plaso's site-packages)
     pip install --no-cache-dir --target /tmp/ansible \
-      -r /tmp/hardening/requirements.txt; \
+      --require-hashes -r /tmp/hardening/requirements.txt; \
     PYTHONPATH=/tmp/ansible /tmp/ansible/bin/ansible-playbook -c local -i localhost, \
       /tmp/hardening/harden.yml \
       -e harden_uid=${DFIR_UID} -e harden_gid=${DFIR_GID} \

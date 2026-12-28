@@ -18,3 +18,11 @@ godfir_pins_tool_images:
   - godaemonhunter
   - byakugan
   - anamnesis
+
+# a line of a Dockerfile that names an image from outside with its digest
+godfir_pins_base: '(?m)^(?:ARG ([A-Z_]+)=|# (syntax)=)([a-z0-9./_-]+:[\w.-]+)@sha256:[0-9a-f]{64}$'
+
+# the short lists, and what uv is told of each
+godfir_pins_lists:
+  plaso/requirements.in: ['--python-version', '3.14', '--no-emit-package', plaso]
+  signatures/sigma_records.requirements.in: ['--python-version', '3.11']

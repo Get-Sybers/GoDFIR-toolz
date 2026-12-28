@@ -1,0 +1,12 @@
+---
+# A changed short list (.in) is compiled into the whole one (.txt), with every
+# package that comes along and all checksums. uv does that and nothing else here.
+- name: "godfir-pins | compile the list: {{ godfir_pins_list }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['uv', 'pip', 'compile', '--no-config', '--universal', '--generate-hashes', '--emit-build-options',
+          '--exclude-newer', godfir_pins_ripe_since]
+         + godfir_pins_lists[godfir_pins_list]
+         + [godfir_pins_list | basename, '--output-file', godfir_pins_list | basename | regex_replace('[.]in$', '.txt')] }}
+    chdir: "{{ godfir_pins_tree }}/{{ godfir_pins_list | dirname }}"
+  changed_when: true

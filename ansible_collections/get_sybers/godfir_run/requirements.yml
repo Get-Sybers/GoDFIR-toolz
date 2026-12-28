@@ -1,12 +1,13 @@
 ---
 # The single source of exact version pins (ansible-standards §2).
-# Each collection comes from its GitHub repository, and none from Ansible Galaxy:
+# Each collection comes from its GitHub repository at a full commit, with its release as
+# a comment, because a tag can be moved. None comes from Ansible Galaxy:
 # the install runs with --offline, and names what is needed and not listed.
 collections:
   - name: https://github.com/ansible-collections/community.docker.git
     type: git
-    version: "4.8.8"
+    version: cba5f09fbdfe3e972ee039a78089906a857bf331 # 4.8.8
   # A dependency of community.docker. The collection's own name ends in `_v1`.
   - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
     type: git
-    version: "1.1.5"
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5

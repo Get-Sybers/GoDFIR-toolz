@@ -1,0 +1,81 @@
+---
+# What the images are built on: a line 'ARG <NAME>=<image>:<tag>@sha256:<digest>'
+# of a Dockerfile, and its syntax. The tag stays, and the digest is the one that
+# Docker Hub has for it now, whatever its age: these are rebuilt to close holes.
+- name: "godfir-pins | base images: find the Dockerfiles"
+  ansible.builtin.find:
+    paths: "{{ godfir_pins_tree }}"
+    patterns: Dockerfile
+    recurse: true
+    depth: 2
+  register: godfir_pins_dockerfiles
+
+- name: "godfir-pins | base images: read what each is built on"
+  ansible.builtin.set_fact:
+    godfir_pins_bases: >-
+      {{ (godfir_pins_bases if ansible_loop.index > 1 else [])
+         + (lookup('ansible.builtin.file', item) | regex_findall(godfir_pins_base)
+            | map('select') | map('join', ' ')
+            | map('regex_replace', '^', (item | relpath(godfir_pins_tree)) ~ ' ') | list) }}
+  loop: "{{ godfir_pins_dockerfiles.files | map(attribute='path') | sort }}"
+  loop_control:
+    extended: true
+    label: "{{ item | relpath(godfir_pins_tree) }}"
+
+- name: "godfir-pins | base images: every image has one"
+  ansible.builtin.assert:
+    that:
+      - godfir_pins_bases | length >= godfir_pins_dockerfiles.files | length * 2
+    fail_msg: "A Dockerfile is built on an image without a digest, or its syntax has none: {{ godfir_pins_bases }}"
+    quiet: true
+
+- name: "godfir-pins | base images: ask Docker Hub for leave to read each"
+  ansible.builtin.uri:
+    url: "https://auth.docker.io/token?service=registry.docker.io&scope=repository:{{ godfir_pins_hub }}:pull"
+    return_content: true
+  vars:
+    godfir_pins_hub: "{{ item.split(':')[0] if '/' in item else 'library/' ~ item.split(':')[0] }}"
+  check_mode: false
+  register: godfir_pins_leave
+  until: godfir_pins_leave is succeeded
+  retries: 3
+  delay: 5
+  loop: "{{ godfir_pins_bases | map('split') | map('last') | unique | sort }}"
+  no_log: true
+
+- name: "godfir-pins | base images: ask for the digest of each"
+  ansible.builtin.uri:
+    url: "https://registry-1.docker.io/v2/{{ godfir_pins_hub }}/manifests/{{ item.item.split(':')[1] }}"
+    method: HEAD
+    headers:
+      Authorization: "Bearer {{ item.json.token }}"
+      Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json
+  vars:
+    godfir_pins_hub: "{{ item.item.split(':')[0] if '/' in item.item else 'library/' ~ item.item.split(':')[0] }}"
+  check_mode: false
+  register: godfir_pins_digests
+  until: godfir_pins_digests is succeeded
+  retries: 3
+  delay: 5
+  loop: "{{ godfir_pins_leave.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  no_log: true
+
+- name: "godfir-pins | base images: the digests"
+  ansible.builtin.set_fact:
+    godfir_pins_now_at: >-
+      {{ dict(godfir_pins_leave.results | map(attribute='item')
+              | zip(godfir_pins_digests.results | map(attribute='docker_content_digest'))) }}
+
+- name: "godfir-pins | base images: every line that names one"
+  ansible.builtin.set_fact:
+    godfir_pins_wanted: "{{ godfir_pins_wanted + [godfir_pins_line] }}"
+  vars:
+    godfir_pins_words: "{{ item.split() }}"
+    godfir_pins_image_at: "{{ godfir_pins_words[2] }}@{{ godfir_pins_now_at[godfir_pins_words[2]] }}"
+    godfir_pins_line: >-
+      {{ {'file': godfir_pins_words[0], 'name': 'syntax', 'regexp': '^# syntax=.*$', 'text': '# syntax=' ~ godfir_pins_image_at}
+         if godfir_pins_words[1] == 'syntax'
+         else {'file': godfir_pins_words[0], 'arg': godfir_pins_words[1], 'value': godfir_pins_image_at} }}
+  loop: "{{ godfir_pins_bases }}"

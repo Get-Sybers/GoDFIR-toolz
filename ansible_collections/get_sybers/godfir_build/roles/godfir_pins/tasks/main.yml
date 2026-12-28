@@ -15,6 +15,14 @@
 - name: "godfir-pins | write the pins"
   ansible.builtin.include_tasks: write.yml
 
+- name: "godfir-pins | compile each list whose short one changed"
+  ansible.builtin.include_tasks: lists.yml
+  loop: >-
+    {{ godfir_pins_written.results | selectattr('changed')
+       | map(attribute='item.file') | select('in', godfir_pins_lists) | unique | sort }}
+  loop_control:
+    loop_var: godfir_pins_list
+
 - name: "godfir-pins | raise the version of each image that changed"
   ansible.builtin.include_tasks: image_version.yml
   loop: >-

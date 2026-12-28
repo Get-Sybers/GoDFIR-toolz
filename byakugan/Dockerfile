@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # get-sybers/byakugan — the external Byakugan MITRE CAR engine, cloned + built
 # into the image at the pinned ref. The entry point is the engine's own command,
 # a static Go binary (byakugan build|timeline|verify|load|car-vocab, plus the
@@ -9,8 +9,8 @@
 # /rules and gated at build by its own rules/validate.py; a runtime mount
 # overrides. Shape B; declared deviation python=true; no shell. Dispatch
 # semantics, env blocks and run docs: README.md.
-ARG BASE=debian:trixie-slim
-ARG GO_BASE=golang:1.27-bookworm
+ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+ARG GO_BASE=golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
 ARG BYAKUGAN_REPO=https://github.com/Get-Sybers/Byakugan
 # the ONE place the engine version is set; consumers build without a REF arg and
 # inherit it: a release of the engine, by its version and the full commit SHA
@@ -20,7 +20,7 @@ ARG TOOL_VERSION=0.4.2
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.4.2
+ARG GODFIR_RELEASE=v0.4.3
 
 # Four static Go binaries, built the way the engine repo builds them (its
 # Makefile): the command, its stage binary, and the two readers it starts for a
@@ -81,7 +81,7 @@ RUN set -eux; \
     # the hardening controller, pinned by hardening/requirements.txt, installed
     # into a throwaway dir removed below (python itself stays: five sub-tools are)
     pip3 install --no-cache-dir --break-system-packages --target /tmp/ansible \
-      -r /tmp/hardening/requirements.txt; \
+      --require-hashes -r /tmp/hardening/requirements.txt; \
     PYTHONPATH=/tmp/ansible /tmp/ansible/bin/ansible-playbook -c local -i localhost, \
       /tmp/hardening/harden.yml \
       -e harden_uid=${DFIR_UID} -e harden_gid=${DFIR_GID} \

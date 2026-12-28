@@ -32,14 +32,14 @@ jobs:
       contents: read
     with:
       # The tools of the images first, by the role godfir_pins, with the Ansible
-      # that hardening/requirements.txt pins. Then the newest Go release, written
+      # and the uv that these two lists hold to their checksums. Then the newest Go release, written
       # into the one module left here without a toolchain line, and into the
       # workspace.
       command: |
         set -e
         python3 -m venv "$RUNNER_TEMP/ansible"
-        "$RUNNER_TEMP/ansible/bin/pip" install --quiet -r hardening/requirements.txt
-        "$RUNNER_TEMP/ansible/bin/ansible-playbook" get_sybers.godfir_build.raise_pins
+        "$RUNNER_TEMP/ansible/bin/pip" install --quiet --require-hashes -r hardening/requirements.txt -r scripts/raise.requirements.txt
+        PATH="$RUNNER_TEMP/ansible/bin:$PATH" ansible-playbook get_sybers.godfir_build.raise_pins
         (cd zeek && GOWORK=off go get go@latest toolchain@none && GOWORK=off go mod tidy)
         go work use
       files: |
@@ -49,7 +49,10 @@ jobs:
         gomount/Dockerfile
         gowindowlicker/Dockerfile
         plaso/Dockerfile
+        plaso/requirements.in
+        plaso/requirements.txt
         signatures/Dockerfile
+        signatures/sigma_records.requirements.in
         signatures/sigma_records.requirements.txt
         zeek/Dockerfile
         go.work

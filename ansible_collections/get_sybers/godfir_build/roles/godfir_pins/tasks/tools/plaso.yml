@@ -25,18 +25,41 @@
     - dtfabric
   when: godfir_pins_take
 
-- name: "godfir-pins | plaso: its image"
+- name: "godfir-pins | plaso: the commit its tag names"
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/log2timeline/plaso/commits/{{ godfir_pins_found.tag }}"
+    headers: "{{ godfir_pins_github_headers }}"
+    return_content: true
+  check_mode: false
+  register: godfir_pins_answer
+  until: godfir_pins_answer is succeeded
+  retries: 3
+  delay: 5
+  no_log: "{{ godfir_pins_github_token | length > 0 }}"
+  when: godfir_pins_take
+
+- name: "godfir-pins | plaso: its image, and the list of what it needs"
   ansible.builtin.set_fact:
-    godfir_pins_wanted: >-
-      {{ godfir_pins_wanted
-         + [{'file': 'plaso/Dockerfile', 'arg': 'PLASO_VERSION', 'value': godfir_pins_found.version}] }}
+    godfir_pins_wanted: "{{ godfir_pins_wanted + godfir_pins_these }}"
+  vars:
+    godfir_pins_these:
+      - file: plaso/Dockerfile
+        arg: PLASO_VERSION
+        value: "{{ godfir_pins_found.version }}"
+      - file: plaso/Dockerfile
+        arg: PLASO_COMMIT
+        value: "{{ godfir_pins_answer.json.sha }}"
+      - file: plaso/requirements.in
+        name: plaso
+        regexp: '^plaso @ .*$'
+        text: "plaso @ git+https://github.com/log2timeline/plaso@{{ godfir_pins_answer.json.sha }}"
   when: godfir_pins_take
 
 - name: "godfir-pins | plaso: the library that belongs to it"
   ansible.builtin.set_fact:
     godfir_pins_wanted: >-
       {{ godfir_pins_wanted
-         + [{'file': 'plaso/Dockerfile', 'arg': item.item | upper ~ '_VERSION', 'value': godfir_pins_library}] }}
+         + [{'file': 'plaso/requirements.in', 'package': item.item, 'value': godfir_pins_library}] }}
   vars:
     godfir_pins_library: >-
       {{ item.json.releases | dict2items | selectattr('value')

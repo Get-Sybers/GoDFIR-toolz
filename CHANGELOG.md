@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- **Everything that a build takes in is held to a checksum.** Every image changes and gets a new
+  version: `signatures v0.5.4`, `byakugan v0.4.3`, `zeek v0.2.5`, `anamnesis v0.6.2`, `plaso v0.3.6`,
+  `gowindowlicker v0.4.2`, `godaemonhunter v0.5.1` and `gomount v0.7.2`. The tools in them stay.
+  - The base images and the Dockerfile syntax are named by their digest. The build arguments
+    `GO_VERSION` are `GO_IMAGE` now, with the whole name of the image.
+  - pip installs nothing without a checksum: `hardening/requirements.txt`, the list of the Sigma
+    converter, the one of `build-all.sh` (`scripts/controller.requirements.txt`) and a new one for
+    `plaso`, whose 71 libraries were whatever PyPI had that day. Plaso itself comes from the commit
+    of its release, and no longer from its tag.
+  - The collections in `requirements.yml` are pinned to a commit.
+  - The weekly raise renews the digests and compiles the lists again, and `conform.sh` fails for an
+    image without a digest.
 - **Ansible collections come from GitHub, and none from Ansible Galaxy.** Both `requirements.yml`
   name the repository of `community.docker` in the version it had, and
   `community.library_inventory_filtering_v1` 1.1.5, which it needs. `build-all.sh` installs them
