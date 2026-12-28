@@ -5,4 +5,4 @@
 # its own copy or an unpinned apt/pip install.
 ansible-core==2.21.4
 # From 51 on it warns of DSA, which ansible-core imports.
-cryptography<51
+cryptography<52
