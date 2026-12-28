@@ -26,14 +26,14 @@ Shape A by default; the header comment points to Shape B for tools that need
 libraries or an interpreter.
 
 ```dockerfile
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:<digest>
 # get-sybers/<TOOL> — <one-line factual description>.
 # Self-orchestrating, env-driven, run-once-exit. Batch ENTRYPOINT built in.
 # FROM scratch: static binary, no shell/python/pkg-mgr/libc, runs as uid 2000.
 # (Needs glibc/.so or an interpreter? switch to the anamnesis Shape-B pattern
 #  and JUSTIFY the kept interpreter in this header.)
-ARG GO_VERSION=1.25
-FROM golang:${GO_VERSION}-alpine AS build
+ARG GO_IMAGE=golang:<version>-alpine@sha256:<digest>
+FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

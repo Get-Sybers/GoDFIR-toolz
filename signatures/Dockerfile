@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # get-sybers/signatures — the whole detection lane in one hardened image (YARA +
 # Suricata + Hayabusa + Zircolite + the gomount→goyara scan pipe) behind the
 # static signatures-entry dispatcher. Shape B; declared deviations shell=true,
@@ -6,7 +6,7 @@
 # carries an embedded runtime that runs only Zircolite). Semantics, env
 # blocks and run docs: README.md. Its own code is installed from the releases of
 # github.com/Get-Sybers/DeezzDetections: no Go source of it lives in this repo.
-ARG BASE=debian:trixie-slim
+ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # YARA's release tag and the commit it names, which content-addresses the tree
 ARG YARA_VERSION=4.6.0
 ARG YARA_COMMIT=6d47342e825e59f5d8f20874d0778332bcec83a6
@@ -19,7 +19,7 @@ ARG SIGMA_COMMIT=7e5653f48a85fd2e12f79f2ead7451776e49dce0
 # DetectRaptor's rules have no releases: its newest commit, whose id
 # content-addresses every rule file
 ARG DETECTRAPTOR_COMMIT=5d75cf8901e53d8bab1031e0f448d22929997e86
-ARG GO_IMAGE=golang:1.27-trixie
+ARG GO_IMAGE=golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
 # signatures-entry, with the rule importers and scan-list.sh of its release
 ARG TOOL_VERSION=0.6.2
 ARG GOYARA_VERSION=0.1.3
@@ -27,7 +27,7 @@ ARG GOMOUNT_VERSION=0.7.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.5.3
+ARG GODFIR_RELEASE=v0.5.4
 
 # gomount: imported from its published module at build time
 # (github.com/Get-Sybers/gomount); CGO-free (the stream verb links nothing;
@@ -133,7 +133,7 @@ RUN set -eux; \
     git -C /src/sigma -c advice.detachedHead=false checkout -q FETCH_HEAD; \
     test "$(git -C /src/sigma rev-parse HEAD)" = "${SIGMA_COMMIT}"; \
     python3 -m venv /venv; \
-    /venv/bin/pip install --no-cache-dir -r /src/sigma_records.requirements.txt; \
+    /venv/bin/pip install --no-cache-dir --require-hashes -r /src/sigma_records.requirements.txt; \
     /venv/bin/python /src/sigma_records.py --sigma-dir /src/sigma --out-dir /out/records --revision "${SIGMA_COMMIT}"; \
     cp /src/sigma/LICENSE /out/records/LICENSE.SigmaHQ; \
     test -s /out/records/records.json
@@ -232,7 +232,7 @@ RUN set -eux; \
     # the hardening controller, pinned by hardening/requirements.txt, installed
     # into a throwaway dir the last line removes with the rest of python
     pip3 install --no-cache-dir --break-system-packages --target /tmp/ansible \
-      -r /tmp/hardening/requirements.txt; \
+      --require-hashes -r /tmp/hardening/requirements.txt; \
     # sanity gate: the contract DX_DFIR drives this image by says what the one
     # of the installed release says
     PYTHONPATH=/tmp/ansible /tmp/ansible/bin/ansible localhost -c local -i localhost, \

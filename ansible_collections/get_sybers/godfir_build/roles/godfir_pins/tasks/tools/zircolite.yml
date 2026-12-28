@@ -38,10 +38,10 @@
       - file: signatures/Dockerfile
         arg: SIGMA_COMMIT
         value: "{{ godfir_pins_sigma.revision }}"
-      - file: signatures/sigma_records.requirements.txt
+      - file: signatures/sigma_records.requirements.in
         package: pySigma
         value: "{{ godfir_pins_sigma.tools.pysigma }}"
-      - file: signatures/sigma_records.requirements.txt
+      - file: signatures/sigma_records.requirements.in
         package: pySigma-backend-sqlite
         value: "{{ godfir_pins_sigma.tools['pysigma-backend-sqlite'] }}"
   when: godfir_pins_take

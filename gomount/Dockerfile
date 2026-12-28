@@ -1,17 +1,17 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # gomount — one NTFS volume from a disk image: userspace stream/materialise/ls,
 # or an unprivileged read-only FUSE mount that EXECs the distro ntfs-3g (never
 # links it). DECLARED DEVIATION (docs/framework 05 §5.9): debian:trixie-slim
 # runtime, shell=true declared; apt/dpkg removed, setuid stripped. Pipeline,
 # build and run docs: README.md.
 
-ARG GO_IMAGE=golang:1.27-trixie
-ARG RUNTIME_IMAGE=debian:trixie-slim
+ARG GO_IMAGE=golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
+ARG RUNTIME_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 ARG TOOL_VERSION=0.7.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.7.1
+ARG GODFIR_RELEASE=v0.7.2
 
 # gomount is imported from its published module at build time
 # (github.com/Get-Sybers/gomount) — no Go source lives in this repo.

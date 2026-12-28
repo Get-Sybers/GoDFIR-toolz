@@ -1,0 +1,3 @@
+--only-binary :all:
+# What the weekly raise compiles the lists with.
+uv==0.14.0

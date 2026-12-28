@@ -19,9 +19,10 @@ cannot verify an input fails.
 
 | Input | Pinned by | Verified by |
 | --- | --- | --- |
-| Go toolchain | `GO_VERSION` build-arg (image tag) | pinned tag; `GOTOOLCHAIN=local` where the build stays offline |
+| Go toolchain | `GO_IMAGE` build-arg (image, tag and digest) | the digest; `GOTOOLCHAIN=local` where the build stays offline |
 | Go module graph | `go.mod` / `go.sum` | `go mod download` checks every module against `go.sum` |
-| base images | tag in the Dockerfile `FROM` | pinned tag; refreshed deliberately, never floating |
+| base images and the Dockerfile syntax | tag and digest in the Dockerfile | the digest, which the weekly raise renews; a tag alone can be given to another image |
+| Python packages | a list with every package that comes along (`*requirements.txt`), compiled from the short one beside it (`*.in`) | the checksums in it: pip runs with `--require-hashes` |
 | upstream binary releases (MemProcFS for anamnesis; the godfir-tool release) | version in a build-arg or `images.yml` | sha256 compared in the Dockerfile; mismatch fails the build |
 | upstream package repositories (zeek) | signing-key fingerprint | fingerprint asserted before any package is installed |
 | engine sources from external repositories (anamnesis, byakugan) | `ref:` in `images.yml` | cloned at the pinned commit; the built image's `com.get-sybers.engine-ref` label is asserted against the pin in CI |

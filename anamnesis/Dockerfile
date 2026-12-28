@@ -1,21 +1,21 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # get-sybers/anamnesis — the Anamnesis memory-forensics engine (pure Go on
 # MemProcFS) in one hardened image. The engine is imported from its published
 # module at build time (github.com/Get-Sybers/Anamnesis via the Go module
 # proxy, checksum-verified against sum.golang.org) — no git clone, no Go
 # source in this repo. Runtime interface: contract.yml; symbol cache, offline
 # recovery and hardening shape: README.md.
-ARG GO_VERSION=1.27
-ARG BASE=debian:trixie-slim
+ARG GO_IMAGE=golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
+ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # the ONE place the engine version is set: a release tag of the published
 # module; consumers build without a REF arg and inherit it
 ARG ANAMNESIS_REF=v0.6.1
 # MemProcFS pin: the release TAG is major.minor but the asset name carries the full
 # patch + date stamp — bump tag, asset and checksum together
-ARG MEMPROCFS_VERSION=5.19.7
+ARG MEMPROCFS_VERSION=5.19.8
 ARG MEMPROCFS_TAG=v5.19
-ARG MEMPROCFS_ASSET=MemProcFS_files_and_binaries_v5.19.7-linux_x64-20261219.tar.gz
-ARG MEMPROCFS_SHA256=4e1c45fd0fe84d445c548849f15bedc947dd39c70c788fd0c7bd28edfd283571
+ARG MEMPROCFS_ASSET=MemProcFS_files_and_binaries_v5.19.8-linux_x64-20261227.tar.gz
+ARG MEMPROCFS_SHA256=351b8de1cf96fc816a038a337a8220ffcdf4789677b4da50d40aa5a73545e4e2
 ARG DFIR_UID=2000
 ARG DFIR_GID=2000
 # what the engine binary self-reports (`anamnesis --version`): that release's version
@@ -23,12 +23,12 @@ ARG TOOL_VERSION=0.6.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.6.1
+ARG GODFIR_RELEASE=v0.6.2
 
 # glibc builder, NOT alpine: purego's cgo-free dlopen still links libc, so the
 # binary carries a dynamic loader reference — built on musl it cannot exec on
 # the trixie (glibc) runtime rootfs
-FROM golang:${GO_VERSION}-trixie AS build
+FROM ${GO_IMAGE} AS build
 ARG ANAMNESIS_REF
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
 # ANAMNESIS_REF is the pin, a tag or a commit; hadolint sees no version in it
@@ -46,7 +46,7 @@ RUN set -eux; \
     cp -a "$MODDIR/seeds/anamnesis-offsets" /seed-offsets; \
     cp -a "$MODDIR/seeds/anamnesis-signatures" /seed-signatures
 
-FROM debian:trixie-slim AS memprocfs
+FROM ${BASE} AS memprocfs
 ARG MEMPROCFS_TAG
 ARG MEMPROCFS_ASSET
 ARG MEMPROCFS_SHA256
@@ -95,7 +95,7 @@ RUN set -eux; \
       cp -a "$libusb_path" /opt/anamnesis/lib/; \
     fi; \
     pip3 install --no-cache-dir --break-system-packages --target /tmp/ansible \
-      -r /tmp/hardening/requirements.txt; \
+      --require-hashes -r /tmp/hardening/requirements.txt; \
     chmod -R a+rX /opt/anamnesis; \
     PYTHONPATH=/tmp/ansible /tmp/ansible/bin/ansible-playbook -c local -i localhost, \
       /tmp/hardening/harden.yml \

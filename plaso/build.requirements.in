@@ -1,0 +1,4 @@
+--only-binary :all:
+# What builds Plaso, and those of its libraries that come as source.
+setuptools==84.2.1
+wheel==0.48.0

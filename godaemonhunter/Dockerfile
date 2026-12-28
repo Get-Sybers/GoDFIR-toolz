@@ -1,21 +1,21 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # get-sybers/godaemonhunter — the Linux daemon-parser matrix as one static
 # binary (every parser a sub-tool; hunt is the layered all-streams run).
 # Imported from the published module at build time (go install); the shared
 # gopinfo module is pulled transitively. No Go source lives in this repo.
 
-ARG GO_VERSION=1.27
+ARG GO_IMAGE=golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 ARG TOOL_VERSION=0.5.0
 ARG GOMOUNT_VERSION=0.7.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.5.0
+ARG GODFIR_RELEASE=v0.5.1
 
 # godaemonhunter is imported from its published module at build time
 # (github.com/Get-Sybers/godaemonhunter), which pulls the shared gopinfo module
 # transitively — no Go source lives in this repo.
-FROM golang:${GO_VERSION}-alpine AS build
+FROM ${GO_IMAGE} AS build
 ARG TOOL_VERSION
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
 RUN go install -trimpath -ldflags="-s -w -X main.version=${TOOL_VERSION}" \
@@ -28,7 +28,7 @@ RUN /go/bin/godaemonhunter --version
 # (uac-<host>-<os>-<ts>.tar.gz|.tar|.zip) as an image, which godaemonhunter 0.3.0
 # hunts ON like a disk image; 0.3.1 reads a hard link to a symlink as that
 # symlink (the merged-usr systemd units of a real collection)
-FROM golang:${GO_VERSION}-alpine AS gomount-build
+FROM ${GO_IMAGE} AS gomount-build
 ARG GOMOUNT_VERSION
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
 RUN go install -trimpath -ldflags="-s -w -X main.version=${GOMOUNT_VERSION}" \

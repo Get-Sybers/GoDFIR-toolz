@@ -24,7 +24,8 @@ argument_specs:
         description: >-
           How many days old a third party's release has to be before it is
           taken. The tools of Get-Sybers are taken at once, and so are Zeek and
-          MemProcFS, whose publishers keep the newest file only.
+          MemProcFS, whose publishers keep the newest file only, and the
+          digests of the base images.
       godfir_pins_github_token:
         type: str
         description: >-

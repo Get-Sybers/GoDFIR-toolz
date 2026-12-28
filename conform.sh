@@ -148,6 +148,10 @@ if [[ -f "$DF" ]]; then
   if grep -Eq '^#\s*syntax=docker/dockerfile:1' < <(head -n 3 "$DF"); then
     _p "syntax directive (# syntax=docker/dockerfile:1)"
   else _f "missing '# syntax=docker/dockerfile:1' on line 1 (MUST)"; fi
+  # An image from outside is <image>:<tag>, in a FROM, an ARG or the syntax.
+  if loose="$(grep -nE '^(#[[:space:]]*syntax=|ARG [A-Z_]+=|FROM )[a-z0-9./_-]+:[A-Za-z0-9._-]+([[:space:]]|$)' "$DF")"; then
+    _f "an image without its digest (MUST be <image>:<tag>@sha256:<digest>): $(cut -d: -f1 <<<"$loose" | paste -sd ' ' | sed 's/^/line /')"
+  else _p "every image from outside has its digest"; fi
 
   # FROM analysis: multi-stage + final stage is scratch
   mapfile -t FROMS < <(grep -iE '^[[:space:]]*FROM[[:space:]]' "$DF" | awk '{print $2}')

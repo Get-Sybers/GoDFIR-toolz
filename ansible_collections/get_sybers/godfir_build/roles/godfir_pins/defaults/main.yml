@@ -2,6 +2,7 @@
 godfir_pins_root: ""
 
 godfir_pins_tools:
+  - base_images
   - gomount
   - gowindowlicker
   - godaemonhunter

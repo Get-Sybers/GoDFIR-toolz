@@ -1,9 +1,9 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # get-sybers/zeek — Zeek for offline capture parsing behind zeek-run, a
 # static Go batch entrypoint. Shape B: glibc stays; no shell, no python,
 # zkg/zeekctl stripped. Batch semantics, env and run docs: README.md.
-ARG BASE=debian:trixie-slim
-ARG GO_VERSION=1.27
+ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+ARG GO_IMAGE=golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 ARG ZEEK_PACKAGE=zeek
 ARG ZEEK_VERSION=9.0.2-0
 # the OBS MASTER server (direct content, no mirrorbrain geo-redirect: a mid-sync
@@ -14,9 +14,9 @@ ARG TOOL_VERSION=9.0.2
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.2.4
+ARG GODFIR_RELEASE=v0.2.5
 
-FROM golang:${GO_VERSION}-alpine AS runner
+FROM ${GO_IMAGE} AS runner
 ARG TOOL_VERSION
 WORKDIR /src
 COPY zeek/go.mod zeek/go.sum ./
@@ -53,7 +53,7 @@ RUN set -eux; \
     # the hardening controller, pinned by hardening/requirements.txt, installed
     # into a throwaway dir the last line removes with the rest of python
     pip3 install --no-cache-dir --break-system-packages --target /tmp/ansible \
-      -r /tmp/hardening/requirements.txt; \
+      --require-hashes -r /tmp/hardening/requirements.txt; \
     PYTHONPATH=/tmp/ansible /tmp/ansible/bin/ansible-playbook -c local -i localhost, \
       /tmp/hardening/harden.yml \
       -e harden_uid=${DFIR_UID} -e harden_gid=${DFIR_GID} \

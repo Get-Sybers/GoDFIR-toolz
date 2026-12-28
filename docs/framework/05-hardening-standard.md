@@ -30,9 +30,9 @@ and nothing to `apt install` into. The rules every image obeys:
 Used by goevtx, gomft, gore, and the other in-repo Go tools.
 
 ```dockerfile
-# syntax=docker/dockerfile:1
-ARG GO_VERSION=1.25
-FROM golang:${GO_VERSION}-alpine AS build
+# syntax=docker/dockerfile:1@sha256:<digest>
+ARG GO_IMAGE=golang:<version>-alpine@sha256:<digest>
+FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -77,13 +77,13 @@ interpreter.
 Skeleton:
 
 ```dockerfile
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:<digest>
 # get-sybers/<tool> — <one factual sentence>.
 # Shape B: keeps glibc + <lib>.so because <written justification>. No shell, no python.
-FROM <builder-base> AS build
+FROM <builder-base>@sha256:<digest> AS build
 # ... produce /opt/<tool>/ (binary + the justified shared objects)
 
-FROM debian:<release>-slim AS hardened
+FROM debian:<release>-slim@sha256:<digest> AS hardened
 COPY --from=build /opt/<tool> /opt/<tool>
 COPY hardening/harden.yml /hardening/harden.yml
 RUN set -eu; \
@@ -118,7 +118,7 @@ interpreter or libc stays. Everything not justified is removed.
 - `GOTOOLCHAIN=local` when the build must use the base image's toolchain and
   never fetch another (byakugan builds this way).
 - The Go base is pinned to the toolchain the module graph needs, through the
-  `GO_VERSION` build-arg.
+  `GO_IMAGE` build-arg, which names the image with its digest.
 - A **build-stage sanity gate** is mandatory: `RUN /<tool> --version`, or the
   usage-exit check the Go tools use (`RUN /<tool>; [ $? -eq 1 ]`). A crash or
   panic fails the build before anything ships.

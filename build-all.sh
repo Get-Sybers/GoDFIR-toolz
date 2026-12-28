@@ -55,30 +55,12 @@ set -Eeuo pipefail
 REPO_ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 cd "$REPO_ROOT"
 
-# ---- the pins: THE one place this script's dependencies are set -------------
-# The controller layer, an exact lock (ansible-core itself, the docker SDK +
-# requests that community.docker's modules import on the controller, and
-# their resolution). Regenerate after a deliberate bump on the OLDEST python
-# supported (3.12 — ansible-core 2.21.x installs on 3.12 through 3.14):
-#   python3 -m venv /tmp/lock && /tmp/lock/bin/pip install ansible-core requests docker PyYAML \
-#     && /tmp/lock/bin/pip freeze
-PIP_LOCK='
-ansible-core==2.21.4
-certifi==2026.7.22
-cffi==2.1.1
-charset-normalizer==3.5.2
-cryptography==50.0.2
-docker==7.2.0
-idna==3.20
-Jinja2==3.1.6
-MarkupSafe==3.0.4
-packaging==26.3
-pycparser==3.0
-PyYAML==6.0.3
-requests==2.34.2
-resolvelib==1.2.1
-urllib3==2.8.0
-'
+# ---- the pins ---------------------------------------------------------------
+# The controller layer: ansible-core itself, and the docker SDK + requests that
+# community.docker's modules import on the controller. The list holds every
+# package that comes along with its checksums, and is compiled from
+# scripts/controller.requirements.in with the command at its top.
+CONTROLLER="$REPO_ROOT/scripts/controller.requirements.txt"
 # The collection the godfir_build role's modules come from. The exact pin is
 # NOT written here: it lives in the collection's requirements.yml (the single
 # source of Ansible pins, ansible-standards §2), installed from there below.
@@ -147,7 +129,7 @@ command -v git >/dev/null 2>&1 \
 
 # ---- the controller layer: ansible-core + the docker SDK, pinned above ------
 # GODFIR_ANSIBLE: a host that brings its own ansible skips the venv entirely.
-# Otherwise the checkout's own venv, (re)installed from PIP_LOCK when the venv
+# Otherwise the checkout's own venv, (re)installed from that list when the venv
 # is missing, incomplete, or the lock changed since the last install.
 VENV="${GODFIR_VENV:-$REPO_ROOT/.venv}"
 if [[ -n "${GODFIR_ANSIBLE:-}" ]]; then
@@ -156,16 +138,13 @@ if [[ -n "${GODFIR_ANSIBLE:-}" ]]; then
   ANSIBLE_BIN_DIR="$(cd "$(dirname "$(readlink -f "$ANSIBLE_PLAYBOOK")")" && pwd)"
   ok "ansible from GODFIR_ANSIBLE: $ANSIBLE_PLAYBOOK"
 else
-  _lock_sum="$(printf '%s' "$PIP_LOCK" | sha256sum | cut -d' ' -f1)"
+  _lock_sum="$(sha256sum "$CONTROLLER" | cut -d' ' -f1)"
   _stamp="$VENV/.lock.sha256"
   if [[ ! -x "$VENV/bin/ansible-playbook" || "$(cat "$_stamp" 2>/dev/null)" != "$_lock_sum" ]]; then
     step "Installing the pinned controller layer into $VENV ..."
     note "first run, or the pins changed — needs PyPI; later runs are offline"
     python3 -m venv "$VENV" || die "could not create the venv at $VENV"
-    "$VENV/bin/pip" install --quiet --upgrade pip \
-      || die "pip upgrade in $VENV failed (no route to PyPI?)"
-    printf '%s\n' "$PIP_LOCK" >"$VENV/lock.txt"
-    "$VENV/bin/pip" install --quiet -r "$VENV/lock.txt" \
+    "$VENV/bin/pip" install --quiet --require-hashes -r "$CONTROLLER" \
       || die "installing the pinned controller layer into $VENV failed (no route to PyPI?)"
     printf '%s\n' "$_lock_sum" >"$_stamp"
   fi
@@ -188,7 +167,7 @@ _ansible_py="$("$ANSIBLE_PLAYBOOK" --version 2>/dev/null | sed -n 's/^ *python v
 [[ -n "$_ansible_py" && -x "$_ansible_py" ]] || _ansible_py="$ANSIBLE_BIN_DIR/python"
 "$_ansible_py" -c 'import docker, requests' 2>/dev/null \
   || die "ansible's python ($_ansible_py) cannot import the docker SDK community.docker needs." \
-    "$([[ -n "${GODFIR_ANSIBLE:-}" ]] && echo "$_ansible_py -m pip install 'docker==7.2.0' 'requests==2.34.2'" || echo "remove $VENV and re-run to reinstall the pins")"
+    "$([[ -n "${GODFIR_ANSIBLE:-}" ]] && echo "$_ansible_py -m pip install --require-hashes -r $CONTROLLER" || echo "remove $VENV and re-run to reinstall the pins")"
 
 # ---- the community.docker collection, pinned above ---------------------------
 # The checkout's own collection tree leads ANSIBLE_COLLECTIONS_PATH for this
