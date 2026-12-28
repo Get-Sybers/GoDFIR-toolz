@@ -52,6 +52,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # From 51 on it warns of DSA, which ansible-core imports.
+      - dependency-name: cryptography
+        versions:
+          - ">=51"
+      # From 2.22 on it needs Python 3.13, and the list is for 3.12.
+      - dependency-name: ansible-core
+        versions:
+          - ">=2.22"
     groups:
       python:
         patterns:
