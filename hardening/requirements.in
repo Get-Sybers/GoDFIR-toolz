@@ -3,6 +3,6 @@
 # §2: every pinned version lives in a requirements file, nowhere else). Every
 # Dockerfile that runs harden.yml installs ansible from this file; none carries
 # its own copy or an unpinned apt/pip install.
-ansible-core==2.21.4
+ansible-core==2.21.7
 # From 51 on it warns of DSA, which ansible-core imports.
 cryptography<51
