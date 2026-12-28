@@ -4,7 +4,8 @@
 
 - **Everything that a build takes in is held to a checksum.** Every image changes and gets a new
   version: `signatures v0.5.4`, `byakugan v0.4.3`, `zeek v0.2.5`, `anamnesis v0.6.2`, `plaso v0.3.6`,
-  `gowindowlicker v0.4.2`, `godaemonhunter v0.5.1` and `gomount v0.7.2`. The tools in them stay.
+  `gowindowlicker v0.4.2`, `godaemonhunter v0.5.1` and `gomount v0.7.2`. The tools in them stay, but
+  for MemProcFS in `anamnesis`: 5.19.8 (was 5.19.7), whose file its publisher has taken away.
   - The base images and the Dockerfile syntax are named by their digest. The build arguments
     `GO_VERSION` are `GO_IMAGE` now, with the whole name of the image.
   - pip installs nothing without a checksum: `hardening/requirements.txt`, the list of the Sigma

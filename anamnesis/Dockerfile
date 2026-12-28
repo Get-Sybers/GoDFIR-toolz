@@ -12,10 +12,10 @@ ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a08901
 ARG ANAMNESIS_REF=v0.6.1
 # MemProcFS pin: the release TAG is major.minor but the asset name carries the full
 # patch + date stamp — bump tag, asset and checksum together
-ARG MEMPROCFS_VERSION=5.19.7
+ARG MEMPROCFS_VERSION=5.19.8
 ARG MEMPROCFS_TAG=v5.19
-ARG MEMPROCFS_ASSET=MemProcFS_files_and_binaries_v5.19.7-linux_x64-20261219.tar.gz
-ARG MEMPROCFS_SHA256=4e1c45fd0fe84d445c548849f15bedc947dd39c70c788fd0c7bd28edfd283571
+ARG MEMPROCFS_ASSET=MemProcFS_files_and_binaries_v5.19.8-linux_x64-20261227.tar.gz
+ARG MEMPROCFS_SHA256=351b8de1cf96fc816a038a337a8220ffcdf4789677b4da50d40aa5a73545e4e2
 ARG DFIR_UID=2000
 ARG DFIR_GID=2000
 # what the engine binary self-reports (`anamnesis --version`): that release's version
