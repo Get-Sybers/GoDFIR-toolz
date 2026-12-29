@@ -1,0 +1,35 @@
+---
+# the tool's contract, shipped with the lane (conform.sh sha256-checks it vs
+# the repo-root slopmop/contract.yml)
+godfir_slopmop_contract: "{{ role_path }}/files/contract.yml"
+
+# REQUIRED outputs, passed by the caller:
+godfir_slopmop_out_dir: ""    # output root, one folder per image or collection
+# disk-backed scratch bound at /work: a gzip'd UAC collection is unpacked there
+godfir_slopmop_work_dir: ""
+
+# evidence trees, passed by the caller (discovery lives in the consumer). A tree
+# left empty ("") or absent on disk is skipped — its run is not declared.
+godfir_slopmop_disk_dir: ""
+godfir_slopmop_vm_dir: ""
+godfir_slopmop_uac_dir: ""    # UAC collections (uac-<host>-<os>-<ts>.tar.gz|.tar|.zip)
+
+# what is read of each item. slopMop reads every script as one an agent wrote,
+# so over a whole host it names what the system's own scripts do as well:
+# narrow a run to the place and the time of the intrusion where they are known.
+# A changed scope applies to an item that has output only with force.
+# The folder, from the root of a volume, wildcards allowed (/Users/*/Downloads,
+# p2:/inetpub); empty = every volume of an image, and [root]/ of a collection
+godfir_slopmop_folder: ""
+godfir_slopmop_start: ""      # a day or a day and a time, 2026-10-22T09:30:00Z
+godfir_slopmop_stop: ""       # the same; a day is counted to its end
+
+# operator watchlist (JSON or STIX 2.1), mounted ro; empty = none
+godfir_slopmop_intel_file: ""
+# percentages of the machine, 1 to 100; empty = every processor, 75 of the memory
+godfir_slopmop_cores: ""
+godfir_slopmop_memory: ""
+
+# empty = the contract's image; set to pin a digest
+godfir_slopmop_image: ""
+godfir_slopmop_force: false

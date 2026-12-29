@@ -7,5 +7,9 @@ go 1.27.5
 // (see each tool's Dockerfile), so no Go source for them lives here. The same
 // holds for signatures-entry and goyara, the two modules of
 // github.com/Get-Sybers/DeezzDetections. zeek remains until it gets its own
-// standalone repo.
-use ./zeek
+// standalone repo, and slopmop holds the batch entrypoint of its image alone:
+// slopMop itself is go-installed like the others.
+use (
+	./slopmop
+	./zeek
+)

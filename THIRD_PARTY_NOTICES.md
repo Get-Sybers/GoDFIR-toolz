@@ -185,6 +185,17 @@ layered:
   them as `LICENSE.SigmaHQ`; each converted rule keeps its title, id, author
   and references.
 
+## MITRE ATT&CK and MITRE ATLAS — embedded in slopMop, in the `slopmop` image
+
+[slopMop](https://github.com/Get-Sybers/slopMop) (MIT) embeds a catalogue derived
+from [MITRE ATT&CK](https://attack.mitre.org/) (© The MITRE Corporation, its
+[terms of use](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/))
+and [MITRE ATLAS](https://atlas.mitre.org/) (Apache-2.0). Both licences are beside
+the catalogue in slopMop's
+[`internal/mitre/`](https://github.com/Get-Sybers/slopMop/tree/main/internal/mitre).
+The binary links gomount, whose own notices are in its
+[THIRD_PARTY_NOTICES.md](https://github.com/Get-Sybers/gomount/blob/main/THIRD_PARTY_NOTICES.md).
+
 ## Elastic detection rules-as-code — the Byakugan engine's own
 
 The rules baked into the `byakugan` image at `/rules` ship with the engine

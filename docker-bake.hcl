@@ -20,6 +20,7 @@ group "default" {
     "gowindowlicker",
     "godaemonhunter",
     "gomount",
+    "slopmop",
   ]
 }
 
@@ -65,8 +66,13 @@ target "godaemonhunter" {
   dockerfile = "godaemonhunter/Dockerfile"
 }
 
-# The one image whose context is its own directory (images.yml says so too).
+# The two images whose context is their own directory (images.yml says so too).
 target "gomount" {
   inherits = ["_image"]
   context  = "gomount"
+}
+
+target "slopmop" {
+  inherits = ["_image"]
+  context  = "slopmop"
 }

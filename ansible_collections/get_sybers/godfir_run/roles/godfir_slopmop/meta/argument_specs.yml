@@ -1,0 +1,76 @@
+---
+argument_specs:
+  main:
+    short_description: "Run slopMop over disk images, VM exports and UAC collections."
+    description:
+      - >-
+        Declare one confined run of the slopmop image per present evidence tree
+        (each disk image or UAC collection under /input -> its own folder under
+        /output: slopMop's report and tables, plus slopmop.jsonl) and delegate to
+        godfir_run. Exits 1/3 are tolerated (gate on output). A tree left empty
+        or absent on disk is skipped. Evidence discovery is the caller's.
+    options:
+      godfir_slopmop_out_dir:
+        type: str
+        required: true
+        description: "Output root, one folder per image or collection, mounted read-write at /output."
+      godfir_slopmop_work_dir:
+        type: str
+        required: true
+        description: >-
+          Disk-backed scratch bound at /work, a directory of its own per tree: a
+          gzip'd UAC collection is unpacked there while it is read.
+      godfir_slopmop_disk_dir:
+        type: str
+        required: false
+        description: "Disk-image tree, read-only; empty/absent = skipped."
+      godfir_slopmop_vm_dir:
+        type: str
+        required: false
+        description: "VM-export tree, read-only; empty/absent = skipped."
+      godfir_slopmop_uac_dir:
+        type: str
+        required: false
+        description: >-
+          UAC collection tree (each collection's [root]/ files; known by content),
+          read-only; empty/absent = skipped.
+      godfir_slopmop_folder:
+        type: str
+        required: false
+        description: >-
+          The folder read in each item, from the root of a volume, with wildcards
+          (/Users/*/Downloads) or of one volume (p2:/inetpub); empty = every
+          volume of an image and the host's files of a collection (SLOPMOP_FOLDER).
+      godfir_slopmop_start:
+        type: str
+        required: false
+        description: "Read only files and web-server requests of this time or later, e.g. 2026-10-22 (SLOPMOP_START)."
+      godfir_slopmop_stop:
+        type: str
+        required: false
+        description: "Read only files and web-server requests of this time or earlier (SLOPMOP_STOP)."
+      godfir_slopmop_intel_file:
+        type: str
+        required: false
+        description: "Operator watchlist, JSON or STIX 2.1, mounted ro; empty = none."
+      godfir_slopmop_cores:
+        type: str
+        required: false
+        description: "Percentage of the processors a run may use, 1 to 100; empty = all."
+      godfir_slopmop_memory:
+        type: str
+        required: false
+        description: "Percentage of the memory a run tries to stay within, 1 to 100; empty = 75."
+      godfir_slopmop_contract:
+        type: str
+        required: false
+        description: "The tool contract (default: the copy shipped with the lane)."
+      godfir_slopmop_image:
+        type: str
+        required: false
+        description: "Image ref overriding the contract's image (e.g. a digest pin)."
+      godfir_slopmop_force:
+        type: bool
+        required: false
+        default: false
+        description: "Reprocess items that already have valid output (SLOPMOP_FORCE)."

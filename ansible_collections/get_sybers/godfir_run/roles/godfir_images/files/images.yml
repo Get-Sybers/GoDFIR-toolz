@@ -102,6 +102,12 @@ images:
       - gohost
       - gonetwork
       - goctl
+  # ---- AI agent frameworks: slopMop, go-installed from its published module,
+  #      behind the batch entrypoint that lives here
+  - name: slopmop
+    release: v0.8.1
+    context: slopmop
+    dockerfile: Dockerfile
   - name: gomount
     release: v0.7.1
     digest: sha256:e17a9d5a2ac4ca21fda7a286da78f3ca79533f272459b7885549ea17e3f41f86

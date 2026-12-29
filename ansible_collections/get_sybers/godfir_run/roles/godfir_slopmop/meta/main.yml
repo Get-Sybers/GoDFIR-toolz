@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: godfir_slopmop
+  namespace: get_sybers
+  author: Get-Sybers
+  description: >-
+    The slopMop lane: disk images, VM exports and UAC collections -> what an AI
+    agent framework left on the host, by the get-sybers/slopmop image under the
+    godfir_run confinement skeleton. Takes the evidence trees and the output and
+    scratch roots as inputs; evidence discovery is the caller's.
+  company: Get-Sybers
+  license: Apache-2.0
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [bookworm, trixie]
+  galaxy_tags: [dfir, forensics, ai, slopmop, uac]
+dependencies: []

@@ -19,7 +19,7 @@ token; the token needs no permission.
 
 | Tool | Pinned in | Latest release |
 | --- | --- | --- |
-| gomount, gowindowlicker, godaemonhunter | their own images; gomount also in `signatures`, `plaso`, `gowindowlicker`, `godaemonhunter` | the Go module proxy |
+| gomount, gowindowlicker, godaemonhunter, slopMop | their own images; gomount also in `signatures`, `plaso`, `gowindowlicker`, `godaemonhunter` | the Go module proxy |
 | Byakugan | `byakugan` | the Go module proxy, with the commit: the engine's module is tagged with each release |
 | Anamnesis | `anamnesis` | the Go module proxy, which leaves out the versions its `go.mod` retracts |
 | MemProcFS | `anamnesis` | GitHub, with the file's hash |
@@ -57,8 +57,8 @@ with [uv](https://docs.astral.sh/uv/), which has to be on the `PATH`.
   taken at once as well, because it is rebuilt to close a hole.
 - **The highest version counts**, not the youngest, and no pre-release.
 - **An image's version** rises by a patch. `gomount`, `gowindowlicker`,
-  `godaemonhunter`, `byakugan` and `anamnesis` take their tool's version instead
-  where that is the higher.
+  `godaemonhunter`, `slopmop`, `byakugan` and `anamnesis` take their tool's version
+  instead where that is the higher.
 - **A pin that is not found exactly once** stops the run.
 
 The variables are documented in `meta/argument_specs.yml`

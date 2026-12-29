@@ -1,0 +1,145 @@
+---
+# slopmop/contract.yml — the single source of truth for how DX_DFIR drives this tool.
+tool: slopmop
+image: get-sybers/slopmop:latest
+entrypoint: self-orchestrating
+description: >
+  slopMop, the static-analysis tool that traces what an AI agent framework left
+  on a host: what was done, in what order and to what. Fronted by slopmop-run,
+  a static Go entrypoint that batches over the mounted evidence tree: every
+  disk image and every UAC (Unix-like Artifacts Collector) collection is read
+  by one slopmop invocation, ON the image, through the gomount linked into
+  slopmop — opened read-only, nothing mounted, nothing exported, nothing in it
+  executed. It traces and raises no alert: it reads every script as one an
+  agent wrote, so over a whole host it names what the system's own scripts do
+  as well. SLOPMOP_FOLDER, SLOPMOP_START and SLOPMOP_STOP narrow a run to the
+  place and the time of the intrusion.
+
+env:
+  SLOPMOP_INPUT_DIR:
+    required: false
+    default: /input
+    desc: >-
+      evidence tree, recursed read-only; every disk image (E01/Ex01, raw, VMDK,
+      VHDX, VHD, QCOW2, VDI, DMG, sparseimage; by extension, an image of
+      several files once) and every UAC collection (tar.gz, tar or zip; by
+      content) is an item
+  SLOPMOP_OUT_DIR:
+    required: false
+    default: /output
+    desc: 'output root, one folder per image or collection'
+  SLOPMOP_WORK_DIR:
+    required: false
+    default: /work
+    desc: >-
+      scratch; a gzip'd UAC collection is unpacked here while it is read, so
+      bind a disk-backed dir for large collections
+  SLOPMOP_FORCE:
+    required: false
+    default: "0"
+    type: bool
+    desc: '1/true/yes/on reruns items that already have valid output'
+  SLOPMOP_FORMAT:
+    required: false
+    default: json
+    desc: 'record format of slopmop.jsonl; json (JSONL) is the only format'
+  SLOPMOP_FOLDER:
+    required: false
+    default: /
+    desc: >-
+      the folder read in each item, from the root of a volume, with all below
+      it 16 levels down; `*`, `?`, `[...]` and `**` are wildcards
+      (/Users/*/Downloads), and a volume before a colon keeps the run to that
+      one (p2:/Users/bob). / is every volume of a disk image, and the host's
+      files ([root]/) of a UAC collection, without what the collector wrote
+      beside them
+  SLOPMOP_START:
+    required: false
+    default: ""
+    desc: >-
+      read only files, and requests of a web-server log, of this time or later:
+      a day or a day and a time, UTC unless it names a zone (2026-10-22,
+      2026-10-22T09:30:00Z)
+  SLOPMOP_STOP:
+    required: false
+    default: ""
+    desc: 'read only files and requests of this time or earlier, a day counted to its end'
+  SLOPMOP_INTELFILE:
+    required: false
+    default: ""
+    desc: >-
+      a watchlist, JSON or STIX 2.1, to attribute the indicators to; the path
+      it is mounted at
+  SLOPMOP_CORES:
+    required: false
+    default: ""
+    desc: 'percentage of the processors a run may use, 1 to 100; empty = all of them'
+  SLOPMOP_MEMORY:
+    required: false
+    default: ""
+    desc: 'percentage of the memory a run tries to stay within, 1 to 100; empty = 75'
+  SLOPMOP_LOG_LEVEL:
+    required: false
+    default: info
+    desc: 'error|warn|info|debug, stderr only'
+
+mounts:
+  - name: input
+    path: /input
+    mode: ro
+    env: SLOPMOP_INPUT_DIR
+    required: true
+  - name: output
+    path: /output
+    mode: rw
+    env: SLOPMOP_OUT_DIR
+    required: true
+  - name: work
+    path: /work
+    mode: rw
+    env: SLOPMOP_WORK_DIR
+    required: false
+
+network: none
+exit_codes:
+  0: success
+  1: nothing_produced
+  2: config_error
+  3: partial
+
+summary_schema:
+  required:
+    - tool
+    - version
+    - status
+    - inputs
+    - processed
+    - skipped
+    - failed
+    - records
+    - outputs
+    - exit
+    - started
+    - duration_s
+  note: >
+    `incomplete` lists the items slopmop read in part (a volume or a folder it
+    could not read, a log past its limit): what it did read is kept, and the
+    run ends as partial.
+
+outputs:
+  layout: >-
+    <OUT_DIR>/<item>/{report.html,report.md,report.txt,files.csv,trace.json,intents.csv,findings.csv,findings.json,targeted.json,exposure.csv,report.json,knowledge.db}
+    as slopmop saves them, plus <OUT_DIR>/<item>/slopmop.jsonl, the rows of
+    those files as one record per line, which marks the item done:
+    {"class":"finding","finding":{…}} under the classes run, report, intent,
+    finding, targeted, exposure, trace and file. trace and file hold the files
+    that show something, a value that does not apply is left out, and a text
+    past 32,000 bytes is cut and named in `cut`. <item> is the path relative to
+    INPUT_DIR with path separators and whitespace folded to _. Secrets stand in
+    the output as they stand in the evidence.
+
+argv_passthrough: >
+  Debug only, never used by DX_DFIR: any argument is handed to the slopmop
+  binary verbatim (e.g. -m /input/host7.E01 -inputdir /tmp -outdir /output
+  report), with slopmop's own exit code; --version and --print-contract are
+  answered by slopmop-run.

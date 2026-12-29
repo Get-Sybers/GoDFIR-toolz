@@ -1,0 +1,96 @@
+---
+# godfir_slopmop: disk images / VM exports / UAC collections -> what an AI agent
+# framework left on the host (slopMop's report and its rows as JSON Lines),
+# delegated to godfir_run. Per-item failures are tolerated — the gate is "some
+# item was read, or there were none". Evidence discovery (which trees) is the
+# caller's; this lane declares a run for each tree that is present.
+- name: "godfir-slopmop | assert inputs"
+  ansible.builtin.assert:
+    that:
+      - godfir_slopmop_out_dir | length > 0
+      - godfir_slopmop_work_dir | length > 0
+    fail_msg: >-
+      godfir_slopmop needs godfir_slopmop_out_dir (the output root) and
+      godfir_slopmop_work_dir (disk-backed scratch bound at /work).
+    quiet: true
+  tags: [always]
+
+# freeze role_path-derived paths HERE (role_path inside godfir_run would name the engine)
+- name: "godfir-slopmop | freeze the shipped contract path"
+  ansible.builtin.set_fact:
+    godfir_slopmop_contract_resolved: "{{ godfir_slopmop_contract }}"
+  tags: [always]
+
+# every evidence tree is optional: a run is declared only for the ones present
+- name: "godfir-slopmop | stat each evidence tree"
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  loop:
+    - {name: disk, path: "{{ godfir_slopmop_disk_dir }}"}
+    - {name: vm, path: "{{ godfir_slopmop_vm_dir }}"}
+    - {name: uac, path: "{{ godfir_slopmop_uac_dir }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.path | length > 0
+  register: godfir_slopmop_trees
+  tags: [always]
+
+# facts persist for the whole play, so the run list is reset before accumulating
+- name: "godfir-slopmop | start from an empty run list"
+  ansible.builtin.set_fact:
+    godfir_slopmop_runs: []
+    godfir_slopmop_present: >-
+      {{ godfir_slopmop_trees.results | selectattr('stat', 'defined')
+         | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir')
+         | map(attribute='item') | list }}
+    # the watchlist keeps its name: slopmop tells its two forms by content
+    godfir_slopmop_intel_mount: >-
+      {{ [{'host': godfir_slopmop_intel_file, 'path': '/intel/watchlist.json', 'mode': 'ro'}]
+         if godfir_slopmop_intel_file | length > 0 else [] }}
+  tags: [always]
+
+- name: "godfir-slopmop | one run per present evidence tree"
+  ansible.builtin.set_fact:
+    godfir_slopmop_runs: >-
+      {{ godfir_slopmop_runs + [{
+           'name': 'slopmop:' ~ item.name,
+           'contract': godfir_slopmop_contract_resolved,
+           'image': godfir_slopmop_image,
+           'env': {'SLOPMOP_FORCE': godfir_slopmop_force,
+                   'SLOPMOP_FOLDER': godfir_slopmop_folder,
+                   'SLOPMOP_START': godfir_slopmop_start,
+                   'SLOPMOP_STOP': godfir_slopmop_stop,
+                   'SLOPMOP_INTELFILE': ('/intel/watchlist.json' if godfir_slopmop_intel_file | length > 0 else ''),
+                   'SLOPMOP_CORES': godfir_slopmop_cores,
+                   'SLOPMOP_MEMORY': godfir_slopmop_memory},
+           'mounts': [{'host': item.path, 'path': '/input', 'mode': 'ro'},
+                      {'host': godfir_slopmop_out_dir, 'path': '/output', 'mode': 'rw'},
+                      {'host': godfir_slopmop_work_dir ~ '/' ~ item.name, 'path': '/work', 'mode': 'rw'}]
+                     + godfir_slopmop_intel_mount,
+         }] }}
+  loop: "{{ godfir_slopmop_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags: [always]
+
+# nothing to read is a legitimate no-op — say so and stop before the skeleton
+- name: "godfir-slopmop | note when no evidence tree is present"
+  ansible.builtin.debug:
+    msg: >-
+      slopmop: no evidence tree present (disk {{ godfir_slopmop_disk_dir }},
+      vm {{ godfir_slopmop_vm_dir }}, uac {{ godfir_slopmop_uac_dir }}) —
+      nothing to read.
+  when: godfir_slopmop_runs | length == 0
+  tags: [always]
+
+- name: "godfir-slopmop | run the shared tool-lane skeleton"
+  ansible.builtin.include_role:
+    name: get_sybers.godfir_run.godfir_run
+  vars:
+    godfir_run_name: slopmop
+    godfir_run_runs: "{{ godfir_slopmop_runs }}"
+    godfir_run_verify_dir: "{{ godfir_slopmop_out_dir }}"
+    godfir_run_verify_glob: "slopmop.jsonl"
+    godfir_run_require_no_failures: false
+  when: godfir_slopmop_runs | length > 0
+  tags: [always]
