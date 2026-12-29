@@ -11,8 +11,9 @@
     a hash behind the name. The lane tells the trees apart by the new `SLOPMOP_SOURCE`.
   - **An image put in the place of another is read.** It had the results of the one before it
     until a run with `SLOPMOP_FORCE`. A changed size or modified time is enough now.
-  - `get_sybers.godfir_run` 0.2.16. Output of `v0.8.1` stays where it is, and is read again under
-    the new name.
+  - Output of `v0.8.1` stays where it is, and is read again under the new name.
+  - It is published. Both `images.yml` copies name it with its digest
+    (`get_sybers.godfir_run` 0.2.17): `slopmop:v0.9.0` → `sha256:c43fef4c64d24e50c0bab8979596bab2036cdabd737332c823a6fcc190cce59d`
 - **New image: `slopmop v0.8.1`, what an AI agent framework left on a host.** It runs
   [slopMop](https://github.com/Get-Sybers/slopMop) 0.8.1 over every disk image and every UAC
   collection under its input tree, one folder each: slopMop's report and tables, plus

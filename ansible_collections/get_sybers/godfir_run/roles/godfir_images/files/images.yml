@@ -105,8 +105,8 @@ images:
   # ---- AI agent frameworks: slopMop, go-installed from its published module,
   #      behind the batch entrypoint that lives here
   - name: slopmop
-    release: v0.8.1
-    digest: sha256:1cbef5a9e48b027a88d99f3e5949b73d21732e4717c3632563b1aee813fdcc9d
+    release: v0.9.0
+    digest: sha256:c43fef4c64d24e50c0bab8979596bab2036cdabd737332c823a6fcc190cce59d
     context: slopmop
     dockerfile: Dockerfile
   - name: gomount
