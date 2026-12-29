@@ -14,7 +14,8 @@
     `incomplete` and the run ends as `partial` (exit 3).
   - `get_sybers.godfir_run` 0.2.14 has its lane, `godfir_slopmop`. The weekly raise takes each
     release of slopMop, and the release workflow offers the image.
-  - It is not published yet: `images.yml` gets its digest once it is.
+  - It is published. Both `images.yml` copies name it with its digest
+    (`get_sybers.godfir_run` 0.2.15): `slopmop:v0.8.1` → `sha256:1cbef5a9e48b027a88d99f3e5949b73d21732e4717c3632563b1aee813fdcc9d`
 - **Everything that a build takes in is held to a checksum.** Every image changes and gets a new
   version: `signatures v0.5.4`, `byakugan v0.4.3`, `zeek v0.2.5`, `anamnesis v0.6.2`, `plaso v0.3.6`,
   `gowindowlicker v0.4.2`, `godaemonhunter v0.5.1` and `gomount v0.7.2`. The tools in them stay, but

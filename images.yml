@@ -106,6 +106,7 @@ images:
   #      behind the batch entrypoint that lives here
   - name: slopmop
     release: v0.8.1
+    digest: sha256:1cbef5a9e48b027a88d99f3e5949b73d21732e4717c3632563b1aee813fdcc9d
     context: slopmop
     dockerfile: Dockerfile
   - name: gomount
