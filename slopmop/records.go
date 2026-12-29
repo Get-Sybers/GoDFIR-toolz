@@ -22,7 +22,8 @@ const maxText = 32000
 
 // scope says what a run read: the first record of every item.
 type scope struct {
-	Version    string `json:"version"`
+	Version string `json:"version"`
+	evidence
 	Folder     string `json:"folder"`
 	Start      string `json:"start,omitempty"`
 	Stop       string `json:"stop,omitempty"`

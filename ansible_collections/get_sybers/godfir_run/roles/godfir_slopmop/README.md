@@ -15,7 +15,9 @@ on disk is skipped:
   wrote beside them.
 
 Each image or collection is one item, read in place: nothing is mounted,
-exported or executed. Its folder under `godfir_slopmop_out_dir` holds slopMop's
+exported or executed. Its folder under `godfir_slopmop_out_dir` has the name of the
+file without the extension (`dc01.E01` -> `dc01/`), and a hash behind it where a
+file of another tree or container has that name already. It holds slopMop's
 report (`report.html`, `.md`, `.txt`), its tables and `slopmop.jsonl`, the rows
 of those tables as one record per line. Secrets stand there as they stand in the
 evidence.
@@ -34,7 +36,8 @@ intrusion is known, narrow the run:
 | `godfir_slopmop_folder` | `/Users/*/Downloads`, `p2:/inetpub`, `/srv/**/tasks` |
 | `godfir_slopmop_start`, `godfir_slopmop_stop` | `2026-10-22`, `2026-10-22T09:30:00Z` |
 
-An item that has output is skipped: a changed scope needs `godfir_slopmop_force`.
+An item that has output is skipped, unless its file has changed since: a changed
+scope needs `godfir_slopmop_force`.
 The first record of `slopmop.jsonl` (`"class":"run"`) says what scope a run had.
 
 `godfir_slopmop_intel_file` mounts a watchlist (JSON or STIX 2.1) to attribute

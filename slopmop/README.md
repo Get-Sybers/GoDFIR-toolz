@@ -43,7 +43,8 @@ changed scope needs `SLOPMOP_FORCE`.
 | `SLOPMOP_INPUT_DIR` | `/input` | evidence tree, recursed |
 | `SLOPMOP_OUT_DIR` | `/output` | output root, one folder per image or collection |
 | `SLOPMOP_WORK_DIR` | `/work` | scratch; a gzip'd collection is unpacked here while it is read, so bind a disk-backed directory for large ones |
-| `SLOPMOP_FORCE` | `0` | `1/true/yes/on`: rerun items that already have valid output |
+| `SLOPMOP_FORCE` | `0` | `1/true/yes/on`: rerun items that already have valid output; one whose file has changed since is rerun without it |
+| `SLOPMOP_SOURCE` | *(empty)* | a name for the input tree: runs over several trees into one output root give each its own, so that the same path in two of them is two items |
 | `SLOPMOP_FORMAT` | `json` | the record format of `slopmop.jsonl`; `json` is the only one |
 | `SLOPMOP_FOLDER` | `/` | the folder read in each item, from the root of a volume, 16 levels down; `*`, `?`, `[...]` and `**` are wildcards (`/Users/*/Downloads`), a volume before a colon keeps the run to it (`p2:/inetpub`) |
 | `SLOPMOP_START` | *(empty)* | read only files, and requests of a web-server log, of this time or later: `2026-10-22`, `2026-10-22T09:30:00Z` |
@@ -59,8 +60,23 @@ Per item, `<OUT_DIR>/<item>/` holds the twelve files slopmop saves
 ([its output schema](https://github.com/Get-Sybers/slopMop/blob/main/docs/02-Output-Schema.md)):
 `report.html`, `report.md`, `report.txt`, `files.csv`, `trace.json`,
 `intents.csv`, `findings.csv`, `findings.json`, `targeted.json`, `exposure.csv`,
-`report.json` and the database `knowledge.db`. `<item>` is the path relative to
-`SLOPMOP_INPUT_DIR` with path separators and whitespace folded to `_`.
+`report.json` and the database `knowledge.db`.
+
+`<item>` is the path relative to `SLOPMOP_INPUT_DIR` without its extension, with
+path separators and whitespace folded to `_`:
+
+| File | Folder |
+| --- | --- |
+| `dc01.E01` | `dc01/` |
+| `web-vm/web.vmdk` | `web-vm_web/` |
+| `uac-web01-linux-20261022093000.tar.gz` | `uac-web01-linux-20261022093000/` |
+| `dc01.vmdk`, beside `dc01.E01` | `dc01-1f3a9c2e/` |
+
+A folder holds the results of one file. The first record of its `slopmop.jsonl`
+says which: the path, the size, the modified time and `SLOPMOP_SOURCE`. Where
+another file has the name already, a hash follows it, and each file keeps its
+folder on every later run. A file whose size or modified time has changed is read
+again, so the results of one image never stand for the image put in its place.
 
 Beside them `slopmop.jsonl` holds their rows, one record per line, each under the
 name of its class. It is written last and marks the item done:
@@ -71,7 +87,7 @@ name of its class. It is written last and marks the item done:
 
 | Class | A record is |
 | --- | --- |
-| `run` | the run itself, first: the version, the folder and the times it was narrowed to, and `incomplete` where the item was read in part |
+| `run` | the run itself, first: the version, the file that was read, the folder and the times it was narrowed to, and `incomplete` where the item was read in part |
 | `report` | a count of the summary, an impact, a remediation or a mitigation |
 | `intent` | an intent of the agent's plan: when it ran and what it did |
 | `finding` | an activity, an indicator, a tactic, a known tool or an injected code |
@@ -117,7 +133,8 @@ docker run --rm --cap-drop ALL --security-opt no-new-privileges --network none \
 `test/contract_test.sh` builds the image, runs it over `test/fixtures/` (a small
 ext4 disk image and a UAC collection of one made-up host; `test/gen_fixtures.sh`
 remakes them), and asserts the summary line, the exit code, idempotency, the
-config-error exit and what was read of each fixture.
+config-error exit, what was read of each fixture, and that images of one name and
+an image put in the place of another keep their results apart.
 
 ## argv pass-through (debug only)
 

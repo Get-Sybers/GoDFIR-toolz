@@ -10,7 +10,7 @@
 //
 // Per item the folder holds the twelve files slopmop saves, plus slopmop.jsonl:
 // the rows of those files as one record per line (records.go), which marks the
-// item done.
+// item done and says which file it was read from (items.go).
 package main
 
 import (
@@ -75,6 +75,8 @@ var passed = []struct{ suffix, option string }{
 
 // batch is one run over the input tree.
 type batch struct {
+	// paths are the files of the items, by the name place gives each.
+	paths map[string]string
 	// incomplete lists the items slopmop saved and could not read all of.
 	incomplete []framework.Failure
 }
@@ -87,10 +89,16 @@ type summary struct {
 
 func (b *batch) tool() framework.Tool {
 	return framework.Tool{
-		Name:     "slopmop",
-		Formats:  []string{"json"},
-		Discover: discover,
-		Process:  b.process,
+		Name:    "slopmop",
+		Formats: []string{"json"},
+		Discover: func(cfg *framework.Config) ([]string, error) {
+			paths, err := discover(cfg)
+			if err != nil {
+				return nil, err
+			}
+			return b.place(cfg, paths)
+		},
+		Process: b.process,
 	}
 }
 
@@ -204,7 +212,13 @@ func runSlopmop(cfg *framework.Config, args []string, out io.Writer) (int, strin
 // process runs slopmop on one item and writes its rows to w. A run that could
 // not read all of an image saves what it did read and then fails: that item is
 // kept, and named in the summary.
-func (b *batch) process(cfg *framework.Config, item, itemDir string, w io.Writer) (int, error) {
+func (b *batch) process(cfg *framework.Config, name, itemDir string, w io.Writer) (int, error) {
+	item := b.paths[name]
+	from, err := evidenceOf(cfg, item)
+	if err != nil {
+		return 0, err
+	}
+	cfg.Logf(framework.LogInfo, "reading %s into %s", item, itemDir)
 	for _, name := range savedFiles {
 		if err := os.Remove(filepath.Join(itemDir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return 0, err
@@ -231,7 +245,7 @@ func (b *batch) process(cfg *framework.Config, item, itemDir string, w io.Writer
 		}
 	}
 	n, err := writeRecords(w, itemDir, scope{
-		Version: version, Folder: folder,
+		Version: version, evidence: from, Folder: folder,
 		Start: cfg.Env("START", ""), Stop: cfg.Env("STOP", ""), Incomplete: why,
 	})
 	if err == nil && why != "" {
@@ -241,19 +255,24 @@ func (b *batch) process(cfg *framework.Config, item, itemDir string, w io.Writer
 	return n, err
 }
 
-// run is the batch: the framework's, with an item that was read in part ending
-// it as partial.
+// run is the batch: the framework's, with each failure under the name of its
+// file, and an item that was read in part ending it as partial.
 func run(getenv func(string) string, stdout io.Writer) int {
 	var b batch
 	var line bytes.Buffer
 	code := framework.Run(b.tool(), framework.Options{Version: version, Contract: contractYML}, getenv, &line)
 	var sum summary
-	if len(b.incomplete) == 0 || json.Unmarshal(line.Bytes(), &sum) != nil {
+	if json.Unmarshal(line.Bytes(), &sum) != nil {
 		_, _ = stdout.Write(line.Bytes())
 		return code
 	}
-	sum.Incomplete = b.incomplete
-	sum.Status, sum.Exit = "partial", 3
+	for i, f := range sum.Failures {
+		sum.Failures[i].Item = b.paths[f.Item]
+	}
+	if len(b.incomplete) > 0 {
+		sum.Incomplete = b.incomplete
+		sum.Status, sum.Exit = "partial", 3
+	}
 	enc := json.NewEncoder(stdout)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(sum); err != nil {

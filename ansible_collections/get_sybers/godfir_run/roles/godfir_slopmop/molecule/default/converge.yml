@@ -45,6 +45,8 @@
           - m_run.argv | select('search', m_out ~ ':/output:rw') | list | length == 1
           - m_run.argv | select('search', m_work ~ '/uac:/work:rw') | list | length == 1
           - "'SLOPMOP_FORCE=0' in m_run.argv"
+          - "'SLOPMOP_SOURCE=disk' in godfir_run_runs_built[0].argv"
+          - "'SLOPMOP_SOURCE=uac' in m_run.argv"
           - m_run.argv | select('search', '^SLOPMOP_(FOLDER|START|STOP|INTELFILE|CORES|MEMORY)=') | list | length == 0
         fail_msg: "built slopmop argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
         quiet: true
