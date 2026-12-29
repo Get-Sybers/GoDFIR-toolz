@@ -138,7 +138,7 @@ check "$scratch/out3" 2 "$rc" "config_error" || {
 echo "== 4. the records of the disk image and of the collection"
 python3 - "$output" <<'PY' || exit 1
 import json, os, sys
-root, want = sys.argv[1], {"disk01.img": "disk", "uac-web01-linux-20261022093000.tar.gz": "[root]"}
+root, want = sys.argv[1], {"disk01": "disk", "uac-web01-linux-20261022093000": "[root]"}
 if sorted(os.listdir(root)) != sorted(want):
     sys.exit(f"FAIL items {sorted(os.listdir(root))}")
 for item, volume in want.items():
@@ -156,6 +156,36 @@ for item, volume in want.items():
         sys.exit(f"FAIL {item}: read what the collector wrote")
     if not os.path.getsize(os.path.join(root, item, "report.html")):
         sys.exit(f"FAIL {item}: no report")
+PY
+
+echo "== 5. one image never stands for another: one name twice, then an image replaced"
+mkdir "$input/clean" && echo 'Buy milk.' >"$input/clean/shopping.txt"
+tar -C "$input" -cf "$scratch/clean.tar" --transform 's,^clean,[root],' clean && rm -r "$input/clean"
+# a second item called disk01, and nothing of the first in it
+cp "$scratch/clean.tar" "$input/disk01.tar" && chmod a+r "$input/disk01.tar"
+rc=0
+run "$envfile" "$scratch/out5" "$scratch/err5" || rc=$?
+check "$scratch/out5" 0 "$rc" "ok"
+# the image itself replaced: its folder holds the new one alone
+cp "$scratch/clean.tar" "$input/uac-web01-linux-20261022093000.tar.gz"
+rc=0
+run "$envfile" "$scratch/out6" "$scratch/err6" || rc=$?
+check "$scratch/out6" 0 "$rc" "ok"
+python3 - "$output" "$scratch/out5" "$scratch/out6" <<'PY' || exit 1
+import json, os, re, sys
+root, second, replaced = sys.argv[1], *(json.load(open(p)) for p in sys.argv[2:])
+if (second["processed"], second["skipped"]) != (1, 2) or (replaced["processed"], replaced["skipped"]) != (1, 2):
+    sys.exit(f"FAIL read again: {second}, {replaced}")
+held = {}
+for item in os.listdir(root):
+    text = b"".join(open(os.path.join(root, item, f), "rb").read() for f in os.listdir(os.path.join(root, item)))
+    run = json.loads(open(os.path.join(root, item, "slopmop.jsonl")).readline())["run"]
+    held[run["item"]] = (item, b"203.0.113.9" in text)
+other = held["disk01.tar"][0]
+if len(held) != 3 or held["disk01.img"] != ("disk01", True) or not re.fullmatch(r"disk01-[0-9a-f]{8}", other):
+    sys.exit(f"FAIL folders: {held}")
+if held["disk01.tar"][1] or held["uac-web01-linux-20261022093000.tar.gz"] != ("uac-web01-linux-20261022093000", False):
+    sys.exit(f"FAIL results of another image: {held}")
 PY
 
 echo "PASS $tool contract test"

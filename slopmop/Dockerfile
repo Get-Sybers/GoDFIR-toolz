@@ -9,7 +9,7 @@ ARG TOOL_VERSION=0.8.1
 ARG GODFIR_REVISION=unknown
 # the get-sybers image release this Dockerfile ships as: the ONE version the
 # workflow tags the pushed container with (synchronised across images, §31)
-ARG GODFIR_RELEASE=v0.8.1
+ARG GODFIR_RELEASE=v0.9.0
 
 FROM ${GO_IMAGE} AS build
 ARG TOOL_VERSION

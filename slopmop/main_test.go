@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Get-Sybers/gopinfo/framework"
 )
@@ -60,6 +61,16 @@ func write(t *testing.T, path string, data []byte) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// writeAt is write, with the file last modified at that hour of 22 October 2026.
+func writeAt(t *testing.T, path string, data []byte, hour int) {
+	t.Helper()
+	write(t, path, data)
+	at := time.Date(2026, 10, 22, hour, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(path, at, at); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -145,7 +156,7 @@ func TestDiscoverTakesImagesAndCollections(t *testing.T) {
 func TestBatchReadsEachItemInPlace(t *testing.T) {
 	argv := fakeSlopmop(t, "save")
 	in, out := t.TempDir(), t.TempDir()
-	write(t, filepath.Join(in, "host7.E01"), []byte("x"))
+	writeAt(t, filepath.Join(in, "host7.E01"), []byte("x"), 9)
 	write(t, filepath.Join(in, "uac.tar"), tarOf(t, "uac.log", "[root]/etc/passwd"))
 	code, s := batchRun(t, in, out, map[string]string{"SLOPMOP_LOG_LEVEL": "error"})
 	if code != 0 || s.Status != "ok" || s.Processed != 2 || s.Incomplete != nil {
@@ -153,8 +164,8 @@ func TestBatchReadsEachItemInPlace(t *testing.T) {
 	}
 	ran := readLines(t, argv)
 	for i, want := range []string{
-		"-m " + in + "/host7.E01 -inputdir / -outdir " + out + "/host7.E01 -progress hidden report summary",
-		"-m " + in + "/uac.tar -inputdir [root]:/ -outdir " + out + "/uac.tar -progress hidden report summary",
+		"-m " + in + "/host7.E01 -inputdir / -outdir " + out + "/host7 -progress hidden report summary",
+		"-m " + in + "/uac.tar -inputdir [root]:/ -outdir " + out + "/uac -progress hidden report summary",
 	} {
 		if ran[i*2] != want {
 			t.Errorf("run %d:\n got %s\nwant %s", i, ran[i*2], want)
@@ -163,9 +174,9 @@ func TestBatchReadsEachItemInPlace(t *testing.T) {
 			t.Errorf("run %d unpacks into %q, not the work dir", i, tmp)
 		}
 	}
-	got := readLines(t, filepath.Join(out, "host7.E01", "slopmop.jsonl"))
+	got := readLines(t, filepath.Join(out, "host7", "slopmop.jsonl"))
 	want := []string{
-		`{"class":"run","run":{"version":"0.0.0-dev","folder":"/"}}`,
+		`{"class":"run","run":{"version":"0.0.0-dev","item":"host7.E01","size":1,"modified":"2026-10-22T09:00:00Z","folder":"/"}}`,
 		`{"class":"report","report":{"item":"files","section":"summary","value":2}}`,
 		`{"class":"report","report":{"item":"Persistence established","section":"impact","value":"high"}}`,
 		`{"class":"finding","finding":{"finding":"AccountCreation","severity":"high","evidence":[{"file":"a.sh","line":2}]}}`,
@@ -176,7 +187,7 @@ func TestBatchReadsEachItemInPlace(t *testing.T) {
 		t.Errorf("records:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	for _, name := range savedFiles {
-		st, err := os.Stat(filepath.Join(out, "host7.E01", name))
+		st, err := os.Stat(filepath.Join(out, "host7", name))
 		if err != nil || st.Mode().Perm() != 0o644 {
 			t.Errorf("%s: %v, %v", name, st, err)
 		}
@@ -203,9 +214,9 @@ func TestOptionsReachSlopmop(t *testing.T) {
 			t.Errorf("argv %q lacks %q", last, want)
 		}
 	}
-	first := readLines(t, filepath.Join(out, "uac.tar", "slopmop.jsonl"))[0]
-	if want := `{"class":"run","run":{"version":"0.0.0-dev","folder":"uac:/live_response","start":"2026-10-22"}}`; first != want {
-		t.Errorf("run record %s, want %s", first, want)
+	first := readLines(t, filepath.Join(out, "uac", "slopmop.jsonl"))[0]
+	if want := `"folder":"uac:/live_response","start":"2026-10-22"}}`; !strings.HasSuffix(first, want) {
+		t.Errorf("run record %s, want it to end in %s", first, want)
 	}
 }
 
@@ -230,7 +241,7 @@ func TestAnImageReadInPartIsKept(t *testing.T) {
 	if len(s.Incomplete) != 1 || s.Incomplete[0].Error != "volume p2 was not read" {
 		t.Errorf("incomplete = %+v", s.Incomplete)
 	}
-	first := readLines(t, filepath.Join(out, "host7.E01", "slopmop.jsonl"))[0]
+	first := readLines(t, filepath.Join(out, "host7", "slopmop.jsonl"))[0]
 	if !strings.Contains(first, `"incomplete":"volume p2 was not read"`) {
 		t.Errorf("run record %s", first)
 	}
@@ -241,12 +252,12 @@ func TestAnImageNotReadFails(t *testing.T) {
 	in, out := t.TempDir(), t.TempDir()
 	write(t, filepath.Join(in, "host7.E01"), []byte("x"))
 	// what an earlier run saved is not taken for this one's
-	write(t, filepath.Join(out, "host7.E01", storeFile), []byte("old"))
+	write(t, filepath.Join(out, "host7", storeFile), []byte("old"))
 	code, s := batchRun(t, in, out, nil)
-	if code != 1 || s.Failed != 1 || s.Failures[0].Error != "slopmop: not an image" {
+	if code != 1 || s.Failed != 1 || s.Failures[0] != (framework.Failure{Item: filepath.Join(in, "host7.E01"), Error: "slopmop: not an image"}) {
 		t.Fatalf("code %d, summary %+v", code, s)
 	}
-	if _, err := os.Stat(filepath.Join(out, "host7.E01", "slopmop.jsonl")); err == nil {
+	if _, err := os.Stat(filepath.Join(out, "host7", "slopmop.jsonl")); err == nil {
 		t.Error("a failed item left a record file")
 	}
 }

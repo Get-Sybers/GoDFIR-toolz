@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- **`slopmop v0.9.0`: a folder for each image, without the extension.** `dc01.E01` goes to `dc01/`
+  and `uac-web01-linux-20261022093000.tar.gz` to `uac-web01-linux-20261022093000/`, no longer to
+  a folder that is called like the file. The tool in it stays slopMop 0.8.1.
+  - **No image is hidden by another of its name.** The same name in two trees, as in `disk_images/`
+    and `VM_files/`, had one folder: the second image counted as done, or replaced the first.
+    A folder says now which file it was read from, and another file gets one of its own, with
+    a hash behind the name. The lane tells the trees apart by the new `SLOPMOP_SOURCE`.
+  - **An image put in the place of another is read.** It had the results of the one before it
+    until a run with `SLOPMOP_FORCE`. A changed size or modified time is enough now.
+  - `get_sybers.godfir_run` 0.2.16. Output of `v0.8.1` stays where it is, and is read again under
+    the new name.
 - **New image: `slopmop v0.8.1`, what an AI agent framework left on a host.** It runs
   [slopMop](https://github.com/Get-Sybers/slopMop) 0.8.1 over every disk image and every UAC
   collection under its input tree, one folder each: slopMop's report and tables, plus

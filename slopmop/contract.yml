@@ -38,7 +38,15 @@ env:
     required: false
     default: "0"
     type: bool
-    desc: '1/true/yes/on reruns items that already have valid output'
+    desc: >-
+      1/true/yes/on reruns items that already have valid output; one whose file
+      has changed since (its size or modified time) is rerun without it
+  SLOPMOP_SOURCE:
+    required: false
+    default: ""
+    desc: >-
+      a name for the input tree. Runs over several trees into one output root
+      give each its own, so that the same path in two of them is two items
   SLOPMOP_FORMAT:
     required: false
     default: json
@@ -130,13 +138,17 @@ outputs:
   layout: >-
     <OUT_DIR>/<item>/{report.html,report.md,report.txt,files.csv,trace.json,intents.csv,findings.csv,findings.json,targeted.json,exposure.csv,report.json,knowledge.db}
     as slopmop saves them, plus <OUT_DIR>/<item>/slopmop.jsonl, the rows of
-    those files as one record per line, which marks the item done:
+    those files as one record per line, which marks the item done and says in
+    its first record which file it was read from:
     {"class":"finding","finding":{…}} under the classes run, report, intent,
     finding, targeted, exposure, trace and file. trace and file hold the files
     that show something, a value that does not apply is left out, and a text
     past 32,000 bytes is cut and named in `cut`. <item> is the path relative to
-    INPUT_DIR with path separators and whitespace folded to _. Secrets stand in
-    the output as they stand in the evidence.
+    INPUT_DIR without its extension (web01.E01 and uac-web01.tar.gz are web01 and
+    uac-web01), with path separators and whitespace folded to _. Where that
+    folder holds the results of another file, - and 8 digits of a hash follow, so
+    no two items share one. Secrets stand in the output as they stand in the
+    evidence.
 
 argv_passthrough: >
   Debug only, never used by DX_DFIR: any argument is handed to the slopmop
