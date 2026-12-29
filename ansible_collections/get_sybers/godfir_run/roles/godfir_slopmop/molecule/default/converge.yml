@@ -1,0 +1,78 @@
+---
+- name: Converge
+  hosts: localhost
+  gather_facts: false
+  vars:
+    m_disk: /tmp/godfir_slopmop_molecule/disk_images
+    m_uac: /tmp/godfir_slopmop_molecule/UAC
+    m_out: /tmp/godfir_slopmop_molecule/out
+    m_work: /tmp/godfir_slopmop_molecule/work
+    m_intel: /tmp/godfir_slopmop_molecule/watchlist.json
+  tasks:
+    - name: "converge | the disk-image and UAC trees exist"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: ["{{ m_disk }}", "{{ m_uac }}"]
+
+    - name: "converge | the watchlist exists"
+      ansible.builtin.copy:
+        dest: "{{ m_intel }}"
+        content: "{}\n"
+        mode: "0644"
+
+    - name: "converge | build the slopmop run specs (the VM tree absent)"
+      ansible.builtin.include_role:
+        name: godfir_slopmop
+      vars:
+        godfir_slopmop_disk_dir: "{{ m_disk }}"
+        godfir_slopmop_vm_dir: /tmp/godfir_slopmop_molecule/absent
+        godfir_slopmop_uac_dir: "{{ m_uac }}"
+        godfir_slopmop_out_dir: "{{ m_out }}"
+        godfir_slopmop_work_dir: "{{ m_work }}"
+
+    - name: "converge | one run per present tree, each on its own disk-backed /work, nothing narrowed"
+      vars:
+        m_run: "{{ godfir_run_runs_built[1] }}"
+      ansible.builtin.assert:
+        that:
+          - godfir_run_runs_built | map(attribute='name') | list == ['slopmop:disk', 'slopmop:uac']
+          - godfir_run_runs_built | map(attribute='argv') | map('last') | unique | list == ['get-sybers/slopmop:latest']
+          - "'--read-only' in m_run.argv"
+          - "'none' in m_run.argv"
+          - m_run.argv | select('search', m_uac ~ ':/input:ro') | list | length == 1
+          - m_run.argv | select('search', m_out ~ ':/output:rw') | list | length == 1
+          - m_run.argv | select('search', m_work ~ '/uac:/work:rw') | list | length == 1
+          - "'SLOPMOP_FORCE=0' in m_run.argv"
+          - m_run.argv | select('search', '^SLOPMOP_(FOLDER|START|STOP|INTELFILE|CORES|MEMORY)=') | list | length == 0
+        fail_msg: "built slopmop argv: {{ godfir_run_runs_built | map(attribute='argv') | list }}"
+        quiet: true
+
+    - name: "converge | build a run narrowed to a place and a time, with a watchlist"
+      ansible.builtin.include_role:
+        name: godfir_slopmop
+      vars:
+        godfir_slopmop_disk_dir: "{{ m_disk }}"
+        godfir_slopmop_out_dir: "{{ m_out }}"
+        godfir_slopmop_work_dir: "{{ m_work }}"
+        godfir_slopmop_folder: "/Users/*/Downloads"
+        godfir_slopmop_start: "2026-10-22"
+        godfir_slopmop_stop: "2026-10-23T09:30:00Z"
+        godfir_slopmop_intel_file: "{{ m_intel }}"
+        godfir_slopmop_force: true
+
+    - name: "converge | the scope and the watchlist reach the container"
+      vars:
+        m_argv: "{{ godfir_run_runs_built[0].argv }}"
+      ansible.builtin.assert:
+        that:
+          - godfir_run_runs_built | length == 1
+          - "'SLOPMOP_FOLDER=/Users/*/Downloads' in m_argv"
+          - "'SLOPMOP_START=2026-10-22' in m_argv"
+          - "'SLOPMOP_STOP=2026-10-23T09:30:00Z' in m_argv"
+          - "'SLOPMOP_INTELFILE=/intel/watchlist.json' in m_argv"
+          - (m_intel ~ ':/intel/watchlist.json:ro') in m_argv
+          - "'SLOPMOP_FORCE=1' in m_argv"
+        fail_msg: "built slopmop argv: {{ m_argv }}"
+        quiet: true

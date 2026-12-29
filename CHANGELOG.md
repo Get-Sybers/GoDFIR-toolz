@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+- **New image: `slopmop v0.8.1`, what an AI agent framework left on a host.** It runs
+  [slopMop](https://github.com/Get-Sybers/slopMop) 0.8.1 over every disk image and every UAC
+  collection under its input tree, one folder each: slopMop's report and tables, plus
+  `slopmop.jsonl`, the rows of those tables as one record per line.
+  - slopMop reads an image itself, so nothing is mounted or exported. Of a UAC collection it reads
+    the host's files and not what the collector wrote beside them.
+  - It reads every script as one an agent wrote. `SLOPMOP_FOLDER`, `SLOPMOP_START` and
+    `SLOPMOP_STOP` narrow a run to the place and the time of the intrusion.
+  - An image of which a part cannot be read keeps what was read: the summary names it under
+    `incomplete` and the run ends as `partial` (exit 3).
+  - `get_sybers.godfir_run` 0.2.14 has its lane, `godfir_slopmop`. The weekly raise takes each
+    release of slopMop, and the release workflow offers the image.
+  - It is not published yet: `images.yml` gets its digest once it is.
 - **Everything that a build takes in is held to a checksum.** Every image changes and gets a new
   version: `signatures v0.5.4`, `byakugan v0.4.3`, `zeek v0.2.5`, `anamnesis v0.6.2`, `plaso v0.3.6`,
   `gowindowlicker v0.4.2`, `godaemonhunter v0.5.1` and `gomount v0.7.2`. The tools in them stay, but

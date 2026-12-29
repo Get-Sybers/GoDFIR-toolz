@@ -32,6 +32,7 @@ on:
           - gowindowlicker
           - godaemonhunter
           - gomount
+          - slopmop
       latest:
         description: Move the tag latest to it too
         required: false

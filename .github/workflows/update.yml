@@ -33,13 +33,14 @@ jobs:
     with:
       # The tools of the images first, by the role godfir_pins, with the Ansible
       # and the uv that these two lists hold to their checksums. Then the newest Go release, written
-      # into the one module left here without a toolchain line, and into the
+      # into the two modules left here without a toolchain line, and into the
       # workspace.
       command: |
         set -e
         python3 -m venv "$RUNNER_TEMP/ansible"
         "$RUNNER_TEMP/ansible/bin/pip" install --quiet --require-hashes -r hardening/requirements.txt -r scripts/raise.requirements.txt
         PATH="$RUNNER_TEMP/ansible/bin:$PATH" ansible-playbook get_sybers.godfir_build.raise_pins
+        (cd slopmop && GOWORK=off go get go@latest toolchain@none && GOWORK=off go mod tidy)
         (cd zeek && GOWORK=off go get go@latest toolchain@none && GOWORK=off go mod tidy)
         go work use
       files: |
@@ -54,9 +55,12 @@ jobs:
         signatures/Dockerfile
         signatures/sigma_records.requirements.in
         signatures/sigma_records.requirements.txt
+        slopmop/Dockerfile
         zeek/Dockerfile
         go.work
         go.work.sum
+        slopmop/go.mod
+        slopmop/go.sum
         zeek/go.mod
         zeek/go.sum
     secrets:

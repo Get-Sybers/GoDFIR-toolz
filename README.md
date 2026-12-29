@@ -108,6 +108,10 @@ byakugan alignment, the phased sequence — is
 - [anamnesis/](anamnesis/README.md) — `get-sybers/anamnesis`: anamnesis (pure-Go
   memory forensics on MemProcFS — no Volatility, no Python) in one
   self-orchestrating, env-driven hardened image (replaces the previous Volatility-based memory image)
+- [slopmop/](slopmop/README.md) — `get-sybers/slopmop`:
+  [slopMop](https://github.com/Get-Sybers/slopMop), which traces what an AI agent
+  framework left on a host, over disk images and UAC collections; one static
+  binary from its published module behind a small batch entrypoint
 
 The four lane images (byakugan, plaso, signatures, zeek) moved here from
 DX_DFIR's `docker/` — that repo now keeps only its Elastic stack. Like

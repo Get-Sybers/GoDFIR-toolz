@@ -1,0 +1,4 @@
+/slopmop
+/slopmop-run
+*.test
+.conform-build.log

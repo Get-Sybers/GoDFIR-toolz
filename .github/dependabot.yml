@@ -28,7 +28,9 @@ updates:
           - "*"
 
   - package-ecosystem: gomod
-    directory: /zeek
+    directories:
+      - /slopmop
+      - /zeek
     schedule:
       interval: weekly
     cooldown:
