@@ -12,6 +12,8 @@
   - The model has two more classes, from the engine's 0.4.3: what it notes in a row's `native`,
     and the table of a case's evidence registry.
   - It takes the place of `byakugan v0.4.3` below, which was not published.
+- CI calls BalrogsGate v0.9.0 (was v0.8.0). Its check of the pin had begun to fail every pull
+  request.
 - **`slopmop v0.9.0`: a folder for each image, without the extension.** `dc01.E01` goes to `dc01/`
   and `uac-web01-linux-20261022093000.tar.gz` to `uac-web01-linux-20261022093000/`, no longer to
   a folder that is called like the file. The tool in it stays slopMop 0.8.1.
