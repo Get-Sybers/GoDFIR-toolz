@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- **`byakugan v0.4.4`: the engine's release 0.4.4 (was 0.4.2).** No row and no id changes, so a
+  case that is loaded stays as it is.
+  - With `--derive`, a request is linked to the file it carried: the edge was never made.
+  - Sysmon event 26, a file delete that is logged and not archived, is a row. It stayed raw.
+  - The detection rules baked at `/rules` read the streams that DX_DFIR writes
+    (`logs-dxdfir.windowlicker-*`, `log2timeline`, `anamnesis`, `detections`). Eight of the ten
+    named streams of an earlier layout.
+  - The model has two more classes, from the engine's 0.4.3: what it notes in a row's `native`,
+    and the table of a case's evidence registry.
+  - It takes the place of `byakugan v0.4.3` below, which was not published.
 - **`slopmop v0.9.0`: a folder for each image, without the extension.** `dc01.E01` goes to `dc01/`
   and `uac-web01-linux-20261022093000.tar.gz` to `uac-web01-linux-20261022093000/`, no longer to
   a folder that is called like the file. The tool in it stays slopMop 0.8.1.
