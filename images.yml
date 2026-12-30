@@ -14,8 +14,8 @@ images:
       - hayabusa
       - zircolite
   - name: byakugan
-    release: v0.4.2
-    digest: sha256:34b4f15464c4342c525b2b332a28859ecc1ab71613285cda72e0d9278ef077e1
+    release: v0.4.4
+    digest: sha256:94cd6f4710e90888bcc88033a904cfdc195360af0e8005d6de5ae4a6fe6347c3
     engine_ref: BYAKUGAN_REF
     env_args:
       - BYAKUGAN_REF
@@ -26,8 +26,8 @@ images:
     release: v0.2.4
     digest: sha256:937b09049719be5962622c1104b68483f5585a3dcf27be91d63e1b7120ca5b2a
   - name: anamnesis
-    release: v0.6.1
-    digest: sha256:91d5a09323f2a5753639c77edae97803b4cd2af292605e421b440eb45dad4c5e
+    release: v0.6.3
+    digest: sha256:d6768e6b12be792bad6eda76ec1f7f913ef6df687ee26dfd8e211c1ef5bc7a51
     engine_ref: ANAMNESIS_REF
     env_args:
       - ANAMNESIS_REF

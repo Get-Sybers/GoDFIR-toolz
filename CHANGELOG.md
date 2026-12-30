@@ -12,12 +12,16 @@
   - The model has two more classes, from the engine's 0.4.3: what it notes in a row's `native`,
     and the table of a case's evidence registry.
   - It takes the place of `byakugan v0.4.3` below, which was not published.
+  - It is published. Both `images.yml` copies name it with its digest
+    (`get_sybers.godfir_run` 0.2.18): `byakugan:v0.4.4` → `sha256:94cd6f4710e90888bcc88033a904cfdc195360af0e8005d6de5ae4a6fe6347c3`
 - CI calls BalrogsGate v0.9.0 (was v0.8.0). Its check of the pin had begun to fail every pull
   request.
 - **`anamnesis v0.6.3`: MemProcFS 5.19.9 (was 5.19.8).** Its publisher has taken the file of
   5.19.8 away, as it does with each patch, so the image could no longer be built and no pull
   request here could pass. Anamnesis itself stays 0.6.1. It takes the place of `anamnesis v0.6.2`
   below, which was not published.
+  - It is published. Both `images.yml` copies name it with its digest
+    (`get_sybers.godfir_run` 0.2.18): `anamnesis:v0.6.3` → `sha256:d6768e6b12be792bad6eda76ec1f7f913ef6df687ee26dfd8e211c1ef5bc7a51`
 - **`slopmop v0.9.0`: a folder for each image, without the extension.** `dc01.E01` goes to `dc01/`
   and `uac-web01-linux-20261022093000.tar.gz` to `uac-web01-linux-20261022093000/`, no longer to
   a folder that is called like the file. The tool in it stays slopMop 0.8.1.
